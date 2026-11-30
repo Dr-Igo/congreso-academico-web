@@ -1,0 +1,201 @@
+/* Modales (asignar y reasignar) · parte de AssignmentsPage (HU-4) */
+/* ---------- Modales (4.2 y reasignación) ---------- */
+
+.fondo-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgb(31 26 27 / 55%);
+  z-index: 100;
+}
+
+.modal {
+  position: absolute;
+  top: 40px;
+  left: 3%;
+  width: 94%;
+  background-color: #ffffff;
+  border: 1px solid #e4dfda;
+  border-top: 2px solid #7a2231;
+}
+
+.modal-cabecera {
+  position: relative;
+  padding: 16px 48px 12px 20px;
+  border-bottom: 1px solid #e4dfda;
+}
+
+.modal-titulo {
+  margin: 0;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.modal-subtitulo {
+  margin: 4px 0 0 0;
+  font-size: 12px;
+  color: #6f6663;
+}
+
+.modal-subtitulo strong {
+  color: #1f1a1b;
+}
+
+.modal-cerrar {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 2px 6px;
+  background-color: #ffffff;
+  border: none;
+  color: #1f1a1b;
+  font-size: 18px;
+}
+
+.modal-cerrar:hover {
+  background-color: #f6e9ec;
+}
+
+.modal-cuerpo {
+  padding: 16px 20px;
+}
+
+.modal-pie {
+  position: relative;
+  padding: 12px 20px;
+  border-top: 1px solid #e4dfda;
+}
+
+.modal-mensaje {
+  margin: 0 0 8px 0;
+  font-size: 12px;
+  color: #6f6663;
+}
+
+.modal-mensaje-error {
+  color: #b4322b;
+  font-weight: 600;
+}
+
+.modal-botones {
+  text-align: right;
+}
+
+.modal-botones .boton {
+  margin: 0 0 0 8px;
+}
+
+.alerta-conflicto {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background-color: #fbeae8;
+  border: 1px solid #e6b8b4;
+  color: #b4322b;
+  font-size: 12px;
+}
+
+.fila-busqueda {
+  margin-bottom: 12px;
+}
+
+.regla {
+  display: block;
+  margin: 0 0 8px 0;
+  font-size: 12px;
+  color: #6f6663;
+}
+
+.modal .tabla {
+  border: 1px solid #e4dfda;
+}
+
+.conflicto-ninguno {
+  color: #1e7f4d;
+  font-weight: 600;
+}
+
+.conflicto-coautor {
+  color: #b4322b;
+  font-weight: 600;
+}
+
+.conflicto-institucion {
+  color: #b7791f;
+  font-weight: 600;
+}
+
+.conflicto-asignado {
+  color: #6f6663;
+  font-weight: 600;
+}
+
+.conflicto-detalle {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  color: #6f6663;
+}
+
+.casilla-institucion {
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #b7791f;
+}
+
+.campo {
+  margin-top: 14px;
+}
+
+.campo-etiqueta {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: #6f6663;
+}
+
+.campo .control {
+  margin-right: 0;
+}
+
+.campo-texto {
+  width: 100%;
+  padding: 8px 10px;
+  background-color: #ffffff;
+  border: 1px solid #e4dfda;
+  color: #1f1a1b;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.opciones-radio label {
+  display: inline;
+  margin-right: 18px;
+  font-size: 13px;
+}
+
+.datos-revision {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background-color: #fbfaf8;
+  border: 1px solid #e4dfda;
+  font-size: 12px;
+}
+
+.datos-revision p {
+  margin: 0 0 4px 0;
+}
+
+.aviso-modal {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background-color: #fbf3e4;
+  border: 1px solid #e0c48f;
+  color: #b7791f;
+  font-size: 12px;
+}

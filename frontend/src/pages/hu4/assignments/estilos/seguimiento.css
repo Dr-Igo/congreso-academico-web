@@ -1,0 +1,79 @@
+/* Vista de seguimiento (4.4) · parte de AssignmentsPage (HU-4) */
+/* ---------- Seguimiento (4.4) ---------- */
+
+.banner-alerta {
+  position: relative;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background-color: #fbeae8;
+  border: 1px solid #e6b8b4;
+  color: #b4322b;
+  font-size: 13px;
+}
+
+.banner-alerta p {
+  margin: 0 0 10px 0;
+}
+
+.banner-alerta .boton {
+  margin-bottom: 0;
+}
+
+.banner-ok {
+  background-color: #e6f3ec;
+  border-color: #9fd0b6;
+  color: #1e7f4d;
+}
+
+.resumen {
+  position: relative;
+  margin-top: 16px;
+}
+
+.resumen-item {
+  position: relative;
+  height: 52px;
+  margin-bottom: 8px;
+  padding: 16px;
+  background-color: #ffffff;
+  border: 1px solid #e4dfda;
+  font-size: 12px;
+  color: #6f6663;
+}
+
+.resumen-valor {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.accion {
+  margin-left: 12px;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  color: #7a2231;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.accion:hover {
+  text-decoration: underline;
+}
+
+.accion:disabled {
+  color: #6f6663;
+  text-decoration: none;
+}
+
+.accion-peligro {
+  color: #b4322b;
+}
+
+.accion-suave {
+  color: #6f6663;
+}

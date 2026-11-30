@@ -1,0 +1,123 @@
+/* Tablas e insignias de estado · parte de AssignmentsPage (HU-4) */
+/* ---------- Tablas ---------- */
+
+.tarjeta-tabla {
+  background-color: #ffffff;
+  border: 1px solid #e4dfda;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tabla th {
+  padding: 10px 8px;
+  background-color: #fbfaf8;
+  border-bottom: 1px solid #e4dfda;
+  color: #6f6663;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-align: left;
+}
+
+.tabla td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #e4dfda;
+  text-align: left;
+}
+
+.tabla .derecha {
+  text-align: right;
+}
+
+.col-casilla {
+  width: 36px;
+}
+
+.fila-seleccionada {
+  background-color: #f6e9ec;
+}
+
+.fila-vencida {
+  background-color: #fbeae8;
+}
+
+.fila-coautor {
+  background-color: #fbeae8;
+  color: #6f6663;
+}
+
+.fila-institucion {
+  background-color: #fbf3e4;
+}
+
+.texto-fuerte {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.texto-apagado {
+  margin: 2px 0 0 0;
+  font-size: 11px;
+  color: #6f6663;
+}
+
+.texto-peligro {
+  color: #b4322b;
+  font-weight: 600;
+}
+
+.texto-exito {
+  color: #1e7f4d;
+  font-weight: 600;
+}
+
+.texto-advertencia {
+  color: #b7791f;
+  font-weight: 600;
+}
+
+.sin-resultados {
+  padding: 40px 16px;
+  text-align: center;
+  color: #6f6663;
+}
+
+/* ---------- Insignias de estado ---------- */
+
+.insignia {
+  padding: 2px 8px;
+  border: 1px solid #6f6663;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.insignia-enviado {
+  background-color: #e8eff6;
+  border-color: #3b6fa8;
+  color: #3b6fa8;
+}
+
+.insignia-revision,
+.insignia-pendiente {
+  background-color: #fbf3e4;
+  border-color: #b7791f;
+  color: #b7791f;
+}
+
+.insignia-aceptado {
+  background-color: #e6f3ec;
+  border-color: #1e7f4d;
+  color: #1e7f4d;
+}
+
+.insignia-rechazado,
+.insignia-vencida {
+  background-color: #ffffff;
+  border-color: #b4322b;
+  color: #b4322b;
+}

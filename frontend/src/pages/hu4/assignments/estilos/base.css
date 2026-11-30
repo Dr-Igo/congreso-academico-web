@@ -1,0 +1,172 @@
+/* Página, contenedor, barra superior y navegación · parte de AssignmentsPage (HU-4) */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+/* ---------- Página y contenedor ---------- */
+
+.pagina {
+  position: relative;
+  min-height: 100vh;
+  padding-bottom: 452px; /* alto del pie en móvil: el pie queda pegado al fondo de la ventana */
+  background-color: #fbfaf8;
+  color: #1f1a1b;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.contenedor {
+  position: relative;
+  width: 94%;
+  margin: 0 auto;
+}
+
+.principal {
+  padding: 24px 0 32px 0;
+}
+
+/* ---------- Barra superior (granate) ---------- */
+
+.barra-superior {
+  background-color: #7a2231;
+  color: #ffffff;
+}
+
+.barra-superior .contenedor {
+  height: 56px;
+}
+
+.logo {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  width: 32px;
+  height: 32px;
+  background-color: #a67c2e;
+  color: #ffffff;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 32px;
+  text-align: center;
+}
+
+.marca {
+  position: absolute;
+  top: 9px;
+  left: 44px;
+}
+
+.marca-titulo {
+  margin: 0;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.marca-sub {
+  margin: 2px 0 0 0;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #e9d4d8;
+}
+
+.estado-edicion {
+  position: absolute;
+  top: 16px;
+  right: 0;
+  font-size: 11px;
+}
+
+.estado-edicion-etiqueta {
+  display: none;
+  margin-right: 10px;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #e9d4d8;
+}
+
+.estado-edicion-valor {
+  background-color: #ffffff;
+  color: #1f1a1b;
+  padding: 4px 8px;
+  font-weight: 600;
+}
+
+.punto-estado {
+  color: #b7791f;
+  margin-right: 4px;
+}
+
+/* ---------- Barra de navegación (pestañas) ---------- */
+
+.barra-nav {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e4dfda;
+}
+
+.pestana {
+  background-color: #ffffff;
+  border: none;
+  border-bottom: 2px solid #ffffff;
+  padding: 14px 12px 12px 0;
+  margin-right: 6px;
+  color: #1f1a1b;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pestana:hover {
+  color: #7a2231;
+}
+
+.pestana-activa {
+  border-bottom: 2px solid #7a2231;
+  color: #7a2231;
+  font-weight: 600;
+}
+
+.usuario {
+  display: none;
+}
+
+.usuario-texto {
+  margin-right: 38px;
+  text-align: right;
+}
+
+.usuario-nombre {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.usuario-rol {
+  margin: 0;
+  font-size: 10px;
+  color: #6f6663;
+}
+
+.avatar {
+  position: absolute;
+  top: 3px;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  background-color: #f6e9ec;
+  color: #7a2231;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 28px;
+  text-align: center;
+}

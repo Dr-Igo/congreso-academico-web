@@ -1,0 +1,246 @@
+/* Media queries (responsive) · parte de AssignmentsPage (HU-4) */
+/* 
+   Media queries (mobile-first)
+   */
+
+/* En pantallas pequeñas se ocultan las columnas secundarias de las tablas */
+@media (max-width: 767px) {
+  .columna-secundaria {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .estado-edicion-etiqueta {
+    display: inline;
+  }
+
+  .aviso {
+    left: auto;
+    right: 16px;
+    width: 380px;
+  }
+}
+
+@media (min-width: 768px) {
+  .tabla th,
+  .tabla td {
+    padding: 10px 12px;
+  }
+}
+
+@media (min-width: 900px) {
+  .pagina {
+    padding-bottom: 170px; /* alto del pie en escritorio */
+  }
+
+  .usuario {
+    display: block;
+    position: absolute;
+    top: 8px;
+    right: 0;
+  }
+
+  .pestana {
+    padding: 14px 14px 12px 14px;
+    margin-right: 0;
+  }
+
+  .pestana:first-child {
+    padding-left: 0;
+  }
+
+  /* botones alineados a la derecha del título */
+  .encabezado-acciones {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin-top: 0;
+    text-align: right;
+  }
+
+  .encabezado-acciones .boton {
+    margin: 0 0 0 8px;
+  }
+
+  /* cuatro tarjetas de métricas en una fila */
+  .metricas {
+    height: 72px;
+  }
+
+  .metrica {
+    position: absolute;
+    top: 0;
+    width: 24.25%;
+    margin-bottom: 0;
+  }
+
+  .metrica-enviados {
+    left: 0;
+  }
+
+  .metrica-revision {
+    left: 25.25%;
+  }
+
+  .metrica-sin-revisores {
+    left: 50.5%;
+  }
+
+  .metrica-decision {
+    left: 75.75%;
+  }
+
+  /* filtros en una fila, buscador a la derecha */
+  .filtros {
+    height: 44px;
+  }
+
+  .control {
+    width: 200px;
+  }
+
+  .buscador {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 290px;
+    margin-right: 0;
+  }
+
+  /* paginación: resumen a la izquierda, botones a la derecha */
+  .paginacion-resumen {
+    position: absolute;
+    top: 18px;
+    left: 16px;
+    margin: 0;
+  }
+
+  .paginacion-botones {
+    text-align: right;
+  }
+
+  .vacio-texto {
+    width: 420px;
+  }
+
+  /* modales centrados */
+  .modal {
+    left: 50%;
+    width: 820px;
+    margin-left: -410px;
+  }
+
+  .modal-chico {
+    width: 560px;
+    margin-left: -280px;
+  }
+
+  .fila-busqueda .control {
+    width: 62%;
+    margin-bottom: 0;
+  }
+
+  .regla {
+    display: inline;
+    margin-left: 8px;
+  }
+
+  .modal-mensaje {
+    position: absolute;
+    top: 22px;
+    left: 20px;
+    width: 50%;
+    margin: 0;
+  }
+
+  .campo .control {
+    width: 220px;
+  }
+
+  
+  /* banner de seguimiento: botón a la derecha, centrado en la franja */
+  .banner-alerta {
+    height: 56px;
+    padding: 0 14px;
+  }
+
+  .banner-alerta p {
+    margin: 0;
+    padding-top: 19px;
+  }
+
+  .banner-alerta .boton {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    margin: 0;
+  }
+
+  /* tres resúmenes en una fila */
+  .resumen {
+    height: 52px;
+  }
+
+  .resumen-item {
+    position: absolute;
+    top: 0;
+    width: 32.6%;
+    margin-bottom: 0;
+  }
+
+  .resumen-entregadas {
+    left: 0;
+  }
+
+  .resumen-plazo {
+    left: 33.7%;
+  }
+
+  .resumen-vencidas {
+    left: 67.4%;
+  }
+
+  /* pie de página en cuatro columnas */
+  .pie-columnas {
+    height: 130px;
+  }
+
+  .pie-columna {
+    position: absolute;
+    top: 28px;
+  }
+
+  .pie-col-marca {
+    left: 0;
+    width: 32%;
+  }
+
+  .pie-col-congreso {
+    left: 41%;
+  }
+
+  .pie-col-participantes {
+    left: 61%;
+  }
+
+  .pie-col-contacto {
+    left: 81%;
+  }
+
+  .pie-legal {
+    height: 40px;
+  }
+
+  .pie-legal-izquierda {
+    position: absolute;
+    top: 12px;
+    left: 0;
+  }
+
+  .pie-legal-derecha {
+    position: absolute;
+    top: 12px;
+    right: 0;
+  }
+}
