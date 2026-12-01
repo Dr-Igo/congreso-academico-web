@@ -1,157 +1,234 @@
-import { useState } from 'react';
-import './ConsolidadoTrabajo.css';
+import { useEffect, useState } from 'react'
+import './ConsolidadoTrabajo.css'
+import { obtenerConsolidado, registrarDictamen } from '../hu5-bandeja-revisor/servicio'
 
 export function ConsolidadoTrabajo({ trabajo, onVolver }) {
-  const [modalDecisionAbierto, setModalDecisionAbierto] = useState(false);
-  const [decisionFinal, setDecisionFinal] = useState('');
-  const [retroalimentacion, setRetroalimentacion] = useState(
-    "El comité acepta el trabajo para presentación oral. Los revisores destacan la relevancia del problema y la claridad de la exposición. Antes de la versión final, atienda las siguientes observaciones: reforzar la validación del modelo y el tratamiento de datos faltantes; ampliar la discusión de resultados por cohorte; precisar el periodo de los registros académicos y la política de privacidad aplicada."
-  );
+  const identificador = trabajo?.id ?? trabajo?.code ?? 'TRB-2026-042'
+
+  const [data, setData] = useState(null)
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+  const [modalDecisionAbierto, setModalDecisionAbierto] = useState(false)
+  const [decisionFinal, setDecisionFinal] = useState('')
+  const [retroalimentacion, setRetroalimentacion] = useState('')
+  const [guardandoDecision, setGuardandoDecision] = useState(false)
+  const [errorModal, setErrorModal] = useState('')
+
+  const cargarConsolidado = async () => {
+    try {
+      setCargando(true)
+      setError('')
+      const res = await obtenerConsolidado(identificador)
+      setData(res)
+      if (res.dictamen) {
+        setDecisionFinal(res.dictamen.decision)
+        setRetroalimentacion(res.dictamen.retroalimentacion)
+      } else {
+        setRetroalimentacion(res.textoSugerido ?? '')
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  useEffect(() => {
+    cargarConsolidado()
+  }, [identificador])
+
+  const guardarDecision = async (publicar) => {
+    setErrorModal('')
+    if (!decisionFinal) {
+      setErrorModal('Debe seleccionar una decisión (Aceptar o Rechazar).')
+      return
+    }
+    if (publicar && !retroalimentacion.trim()) {
+      setErrorModal('Debe redactar la retroalimentación al autor.')
+      return
+    }
+
+    try {
+      setGuardandoDecision(true)
+      await registrarDictamen(data.trabajo.id, {
+        decision: decisionFinal,
+        retroalimentacion,
+        publicar,
+      })
+      setModalDecisionAbierto(false)
+      if (publicar) {
+        onVolver()
+      } else {
+        await cargarConsolidado()
+      }
+    } catch (err) {
+      setErrorModal(err.message)
+    } finally {
+      setGuardandoDecision(false)
+    }
+  }
+
+  if (cargando) {
+    return <div className="cons-wrapper"><p style={{ color: '#6F6663' }}>Cargando consolidado...</p></div>
+  }
+
+  if (error || !data) {
+    return (
+      <div className="cons-wrapper">
+        <p style={{ color: '#B4322B', marginBottom: '16px' }}>{error || 'No se encontró el consolidado.'}</p>
+        <button type="button" onClick={onVolver} className="btn-outline">Volver a la lista de trabajos</button>
+      </div>
+    )
+  }
+
+  const { trabajo: info, criterios, metricas, revisores, promediosPorCriterio, dictamen } = data
+  const yaPublicado = Boolean(dictamen?.publicado)
+
+  const badgeRec = (rec) => {
+    if (rec === 'Aceptar') return <span className="badge-success">{rec}</span>
+    if (rec === 'Aceptar con observaciones') return <span className="badge-warning">{rec}</span>
+    if (rec === 'Rechazar') return <span className="badge-danger" style={{ color: '#B4322B', fontWeight: '600' }}>{rec}</span>
+    return <span style={{ color: '#6F6663' }}>Pendiente</span>
+  }
+
   return (
     <div className="cons-wrapper">
       <div className="cons-breadcrumb">
-        Trabajos recibidos &gt; {trabajo?.code || 'TRB-2026-042'} &gt; Consolidado
+        Trabajos recibidos &gt; {info.codigo} &gt; Consolidado
       </div>
 
       <div className="cons-header">
         <div>
           <div className="flex gap-3 text-sm mb-2">
-            <span className="font-semibold text-[#B7791F]">{trabajo?.code || 'TRB-2026-042'}</span>
+            <span className="font-semibold text-[#B7791F]">{info.codigo}</span>
             <span className="border border-[#B7791F] text-[#B7791F] px-2 rounded font-semibold text-xs flex items-center">
-              En revisión · 3 de 3 entregadas
+              {info.estado} · {metricas.totalEntregadas} de {metricas.totalAsignadas} entregadas
             </span>
           </div>
-          <h1 className="cons-title">{trabajo?.title || 'Predicción de deserción universitaria mediante aprendizaje supervisado'}</h1>
+          <h1 className="cons-title">{info.titulo}</h1>
           <p className="cons-subtitle">
-            {trabajo?.axis || 'Inteligencia artificial y datos'} · {trabajo?.type || 'Artículo completo'} · Rosa Quispe Ttito y 2 coautores
+            {info.eje} · {info.tipo} · {info.autor} {info.coautores ? `y ${info.coautores}` : ''}
           </p>
         </div>
         <div className="cons-actions">
-          <button className="btn-outline">Ver documento</button>
-          <button 
+          {info.enlaceDocumento && (
+            <a href={info.enlaceDocumento} target="_blank" rel="noreferrer" className="btn-outline" style={{ textDecoration: 'none' }}>
+              Ver documento
+            </a>
+          )}
+          <button
+            type="button"
             className="btn-primary"
+            disabled={yaPublicado}
             onClick={() => setModalDecisionAbierto(true)}
           >
-            Registrar decisión final
+            {yaPublicado ? `Decisión publicada (${dictamen.decision})` : 'Registrar decisión final'}
           </button>
         </div>
       </div>
 
-      {/* METRICAS SUPERIORES */}
       <div className="cons-metrics-grid">
         <div className="cons-metric-card">
           <div className="cons-metric-label">Puntaje Promedio</div>
-          <div className="cons-metric-value">16.1 <span className="cons-metric-sub">de 20</span></div>
+          <div className="cons-metric-value">
+            {metricas.promedioGeneral ?? '--'} <span className="cons-metric-sub">de 20</span>
+          </div>
         </div>
         <div className="cons-metric-card">
           <div className="cons-metric-label">Dispersión</div>
-          <div className="cons-metric-value">2.4 <span className="cons-metric-sub">diferencia máx.</span></div>
+          <div className="cons-metric-value">
+            {metricas.dispersion} <span className="cons-metric-sub">diferencia máx.</span>
+          </div>
         </div>
         <div className="cons-metric-card success-top">
           <div className="cons-metric-label">Recomiendan Aceptar</div>
-          <div className="cons-metric-value">2 de 3 <span className="cons-metric-sub">1 con observaciones</span></div>
+          <div className="cons-metric-value">
+            {metricas.recomiendanAceptar} de {metricas.totalEntregadas}{' '}
+            <span className="cons-metric-sub">{metricas.conObservaciones} con observaciones</span>
+          </div>
         </div>
         <div className="cons-metric-card">
           <div className="cons-metric-label">Última Entrega</div>
-          <div className="cons-metric-value">14/10 <span className="cons-metric-sub">2026</span></div>
+          <div className="cons-metric-value">
+            {metricas.ultimaEntrega
+              ? new Date(metricas.ultimaEntrega).toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit' })
+              : '--'}
+          </div>
         </div>
       </div>
 
-      {/* TABLA DE CALIFICACIONES DE REVISORES */}
       <table className="cons-table">
         <thead>
           <tr>
             <th>Revisor</th>
-            <th>Originalidad 25 %</th>
-            <th>Rigor 30 %</th>
-            <th>Claridad 20 %</th>
-            <th>Relevancia 25 %</th>
+            {criterios.map((c) => (
+              <th key={c.id}>{c.nombre} {c.peso} %</th>
+            ))}
             <th>Ponderado</th>
             <th>Recomendación</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td>Revisor 1 · Mg. Luis Ramírez</td>
-            <td>17</td>
-            <td>15</td>
-            <td>18</td>
-            <td>17</td>
-            <td className="font-bold">16.6</td>
-            <td><span className="badge-warning">Aceptar con observaciones</span></td>
-          </tr>
-          <tr>
-            <td>Revisor 2 · Dr. Óscar Nakamura</td>
-            <td>18</td>
-            <td>17</td>
-            <td>17</td>
-            <td>18</td>
-            <td className="font-bold">17.5</td>
-            <td><span className="badge-success">Aceptar</span></td>
-          </tr>
-          <tr>
-            <td>Revisor 3 · Mg. Carmen Effio</td>
-            <td>15</td>
-            <td>14</td>
-            <td>15</td>
-            <td>14</td>
-            <td className="font-bold">14.5</td>
-            <td><span className="badge-success">Aceptar</span></td>
-          </tr>
+          {revisores.map((rev) => (
+            <tr key={rev.asignacionId}>
+              <td>Revisor {rev.numero} · {rev.revisorNombre}</td>
+              {criterios.map((c) => (
+                <td key={c.id}>{rev.puntajesPorCriterio[c.id] ?? '—'}</td>
+              ))}
+              <td className="font-bold">{rev.promedioPonderado ?? '—'}</td>
+              <td>{badgeRec(rev.recomendacion)}</td>
+            </tr>
+          ))}
           <tr className="average-row">
             <td>Promedio por criterio</td>
-            <td>16.7</td>
-            <td>15.3</td>
-            <td>16.7</td>
-            <td>16.3</td>
-            <td>16.1</td>
+            {criterios.map((c) => (
+              <td key={c.id}>{promediosPorCriterio[c.id] ?? '—'}</td>
+            ))}
+            <td>{metricas.promedioGeneral ?? '—'}</td>
             <td></td>
           </tr>
         </tbody>
       </table>
 
-      {/* SECCIÓN INFERIOR: COMENTARIOS REUNIDOS */}
       <div className="cons-comments-section">
         <h2 className="cons-comments-title">Comentarios al autor reunidos</h2>
         <div className="cons-comments-grid">
-          <div className="cons-comment-box">
-            <div className="cons-comment-author">Revisor 1</div>
-            <p className="cons-comment-text">Reforzar la validación del modelo y detallar el tratamiento de datos faltantes.</p>
-          </div>
-          <div className="cons-comment-box">
-            <div className="cons-comment-author">Revisor 2</div>
-            <p className="cons-comment-text">Trabajo bien fundamentado; conviene ampliar la discusión de resultados por cohorte.</p>
-          </div>
-          <div className="cons-comment-box">
-            <div className="cons-comment-author">Revisor 3</div>
-            <p className="cons-comment-text">Precisar el periodo de los registros académicos y la política de privacidad aplicada.</p>
-          </div>
+          {revisores.map((rev) => (
+            <div key={rev.asignacionId} className="cons-comment-box">
+              <div className="cons-comment-author">Revisor {rev.numero}</div>
+              <p className="cons-comment-text">{rev.comentarioAutor || 'Sin comentario registrado.'}</p>
+            </div>
+          ))}
         </div>
       </div>
 
       <div style={{ marginTop: '32px', paddingTop: '24px', borderTop: '1px solid #E4DFDA', display: 'flex', justifyContent: 'flex-start' }}>
-         <button onClick={onVolver} className="btn-outline">Volver a la lista de trabajos</button>
+        <button type="button" onClick={onVolver} className="btn-outline">Volver a la lista de trabajos</button>
       </div>
 
-      {/* GATILLO DEL MODAL 5.4 */}
-{/* MODAL 5.4: DECISIÓN FINAL */}
       {modalDecisionAbierto && (
         <div className="modal-overlay">
           <div className="modal-content">
-            <button className="modal-close" onClick={() => setModalDecisionAbierto(false)}>✕</button>
-            
+            <button type="button" className="modal-close" onClick={() => setModalDecisionAbierto(false)}>✕</button>
+
             <h2 className="modal-title">Decisión final del comité</h2>
             <p className="modal-subtitle">
-              {trabajo?.code || 'TRB-2026-042'} · promedio 16.1 · 3 revisiones entregadas
+              {info.codigo} · promedio {metricas.promedioGeneral ?? '--'} · {metricas.totalEntregadas} revisiones entregadas
             </p>
 
+            {errorModal && (
+              <p style={{ color: '#B4322B', fontSize: '13px', fontWeight: '600', marginBottom: '12px' }}>
+                {errorModal}
+              </p>
+            )}
+
             <div className="decision-grid">
-              <label className={`decision-card accept ${decisionFinal === 'Aceptar' ? 'active' : ''}`}>
-                <input 
-                  type="radio" 
-                  name="decision" 
-                  value="Aceptar"
-                  checked={decisionFinal === 'Aceptar'}
+              <label className={`decision-card accept ${decisionFinal === 'Aceptado' ? 'active' : ''}`}>
+                <input
+                  type="radio"
+                  name="decision"
+                  value="Aceptado"
+                  checked={decisionFinal === 'Aceptado'}
                   onChange={(e) => setDecisionFinal(e.target.value)}
                 />
                 <div>
@@ -160,12 +237,12 @@ export function ConsolidadoTrabajo({ trabajo, onVolver }) {
                 </div>
               </label>
 
-              <label className={`decision-card reject ${decisionFinal === 'Rechazar' ? 'active' : ''}`}>
-                <input 
-                  type="radio" 
-                  name="decision" 
-                  value="Rechazar"
-                  checked={decisionFinal === 'Rechazar'}
+              <label className={`decision-card reject ${decisionFinal === 'Rechazado' ? 'active' : ''}`}>
+                <input
+                  type="radio"
+                  name="decision"
+                  value="Rechazado"
+                  checked={decisionFinal === 'Rechazado'}
                   onChange={(e) => setDecisionFinal(e.target.value)}
                 />
                 <div>
@@ -177,50 +254,43 @@ export function ConsolidadoTrabajo({ trabajo, onVolver }) {
 
             <div className="modal-textarea-header">
               <label>Retroalimentación al autor *</label>
-              <button className="modal-link" onClick={() => alert("Función para restaurar texto precargado")}>
+              <button
+                type="button"
+                className="modal-link"
+                onClick={() => setRetroalimentacion(data.textoSugerido ?? '')}
+              >
                 Restaurar texto de los revisores
               </button>
             </div>
-            
-            <textarea 
+
+            <textarea
               className="textarea-full"
               value={retroalimentacion}
               onChange={(e) => setRetroalimentacion(e.target.value)}
             />
             <p style={{ fontSize: '12px', color: '#6F6663', marginTop: '8px' }}>
-              Precargado con los comentarios al autor de los 3 revisores. Puede editarlo antes de publicar.
+              Precargado con los comentarios al autor de los revisores. Puede editarlo antes de publicar.
             </p>
 
             <div className="modal-warning">
-              Al publicar, el autor de correspondencia recibirá un correo y el resultado será visible en su detalle del trabajo.<br/>
+              Al publicar, el autor de correspondencia recibirá el dictamen y el resultado será visible en su detalle del trabajo.<br />
               <strong>La decisión no se puede modificar después.</strong>
             </div>
 
             <div className="modal-footer">
-              <button className="btn-outline" onClick={() => setModalDecisionAbierto(false)}>
+              <button type="button" className="btn-outline" onClick={() => setModalDecisionAbierto(false)} disabled={guardandoDecision}>
                 Cancelar
               </button>
-              <button className="btn-outline" onClick={() => {
-                alert("Borrador de decisión guardado.");
-                setModalDecisionAbierto(false);
-              }}>
+              <button type="button" className="btn-outline" onClick={() => guardarDecision(false)} disabled={guardandoDecision}>
                 Guardar sin publicar
               </button>
-              <button className="btn-danger" onClick={() => {
-                if (!decisionFinal || !retroalimentacion.trim()) {
-                  alert("Debe seleccionar una decisión y redactar la retroalimentación.");
-                  return;
-                }
-                alert("Decisión publicada. Flujo cerrado.");
-                setModalDecisionAbierto(false);
-                onVolver();
-              }}>
-                Publicar decisión
+              <button type="button" className="btn-danger" onClick={() => guardarDecision(true)} disabled={guardandoDecision}>
+                {guardandoDecision ? 'Publicando...' : 'Publicar decisión'}
               </button>
             </div>
           </div>
         </div>
       )}
     </div>
-  );
+  )
 }
