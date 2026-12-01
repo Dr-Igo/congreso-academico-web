@@ -55,6 +55,7 @@ export const ESTADOS_TRABAJO = [
   'En revisión',
   'Aceptado',
   'Rechazado',
+  'Retirado',
 ]
 
 export const TRABAJOS_INICIALES = [

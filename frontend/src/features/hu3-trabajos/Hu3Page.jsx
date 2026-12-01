@@ -1,22 +1,25 @@
+
 import { useEffect, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Clock3 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+
 import {
-  AUTOR_PRINCIPAL,
-  RECEPCION_ABIERTA,
-  TIPOS_TRABAJO,
-  crearAutoresIniciales,
   crearCoautorVacio,
   crearFormularioVacio,
 } from './datos'
+
 import {
-  cargarTrabajos,
-  generarCodigoTrabajo,
-  guardarTrabajos,
-  obtenerFechaActual,
-  obtenerHoraActual,
-} from './utilidades'
-import AvisoFechaLimite from './componentes/AvisoFechaLimite'
+  listarTrabajos,
+  obtenerTrabajo,
+  crearTrabajo,
+  editarTrabajo,
+  enviarTrabajo,
+  retirarTrabajo,
+  obtenerEdicionActual,
+  adaptarTrabajo,
+  prepararTrabajo,
+} from './trabajosApi'
+
 import DetalleTrabajo from './componentes/DetalleTrabajo'
 import ListaTrabajos from './componentes/ListaTrabajos'
 import MiPresentacion from './componentes/MiPresentacion'
@@ -25,8 +28,70 @@ import Notificacion from './componentes/Notificacion'
 import PasoCoautores from './componentes/PasoCoautores'
 import PasoDatosGenerales from './componentes/PasoDatosGenerales'
 import PasoRevision from './componentes/PasoRevision'
+
 import './hu3.css'
 
+// Comprueba el plazo de recepción utilizando la hora de Perú.
+function recepcionAbierta(edicion) {
+  if (!edicion || edicion.estado !== 'abierta') return false
+  if (!edicion.recepcionFecha || !edicion.recepcionHora) return false
+
+  const ahora = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date()).replace(' ', 'T')
+
+  const limite = edicion.recepcionFecha + 'T' + edicion.recepcionHora
+
+  return ahora <= limite
+}
+
+// Consulta el usuario autenticado usando el token de HU-1.
+async function cargarMiPerfil() {
+  const token =
+    sessionStorage.getItem('congreso-api-token') ||
+    localStorage.getItem('congreso-api-token')
+
+  if (!token) {
+    throw new Error(
+      'Necesitas iniciar sesión con una cuenta conectada a la API.'
+    )
+  }
+
+  const base = (
+    import.meta.env.VITE_API_URL || 'http://localhost:3000'
+  ).replace(/\/+$/, '')
+
+  const respuesta = await fetch(`${base}/api/mi-cuenta`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+
+  const datos = await respuesta.json().catch(() => null)
+
+  if (!respuesta.ok) {
+    throw new Error(
+      datos?.mensaje || 'No se pudo consultar tu cuenta.'
+    )
+  }
+
+  return datos
+}
+
+function crearAutorPrincipal(perfil) {
+  return {
+    name: perfil.name,
+    email: perfil.email,
+    institution: perfil.institution,
+    corresponding: true,
+  }
+}
 
 function obtenerNombrePaso(step) {
   if (step === 1) return 'Datos generales'
@@ -37,7 +102,13 @@ function obtenerNombrePaso(step) {
 function IndicadorPasos({ step }) {
   return (
     <div className="hu3-pasos">
-      <div className={step >= 1 ? 'hu3-paso hu3-paso--activo' : 'hu3-paso'}>
+      <div
+        className={
+          step >= 1
+            ? 'hu3-paso hu3-paso--activo'
+            : 'hu3-paso'
+        }
+      >
         <span>1</span>
         <div>
           <strong>Datos generales</strong>
@@ -47,7 +118,13 @@ function IndicadorPasos({ step }) {
 
       <div className="hu3-paso-linea" />
 
-      <div className={step >= 2 ? 'hu3-paso hu3-paso--activo' : 'hu3-paso'}>
+      <div
+        className={
+          step >= 2
+            ? 'hu3-paso hu3-paso--activo'
+            : 'hu3-paso'
+        }
+      >
         <span>2</span>
         <div>
           <strong>Coautores</strong>
@@ -57,7 +134,13 @@ function IndicadorPasos({ step }) {
 
       <div className="hu3-paso-linea" />
 
-      <div className={step >= 3 ? 'hu3-paso hu3-paso--activo' : 'hu3-paso'}>
+      <div
+        className={
+          step >= 3
+            ? 'hu3-paso hu3-paso--activo'
+            : 'hu3-paso'
+        }
+      >
         <span>3</span>
         <div>
           <strong>Revisión final</strong>
@@ -71,10 +154,14 @@ function IndicadorPasos({ step }) {
 function Hu3Page({ initialView = 'list' }) {
   const navigate = useNavigate()
 
-  // ---------------------------------------------------------------------------
-  // 1. ESTADO PRINCIPAL DE LA HISTORIA
-  // ---------------------------------------------------------------------------
-  const [works, setWorks] = useState(cargarTrabajos)
+  // 1. ESTADOS PRINCIPALES
+  const [works, setWorks] = useState([])
+  const [edicion, setEdicion] = useState(null)
+  const [perfil, setPerfil] = useState(null)
+
+  const [cargando, setCargando] = useState(true)
+  const [guardando, setGuardando] = useState(false)
+
   const [view, setView] = useState(initialView)
   const [step, setStep] = useState(1)
 
@@ -87,24 +174,67 @@ function Hu3Page({ initialView = 'list' }) {
   const [form, setForm] = useState(crearFormularioVacio)
   const [errors, setErrors] = useState({})
 
-  const [coauthors, setCoauthors] = useState(crearAutoresIniciales)
+  const [coauthors, setCoauthors] = useState([])
   const [newAuthor, setNewAuthor] = useState(crearCoautorVacio)
-  const [correspondingEmail, setCorrespondingEmail] = useState(AUTOR_PRINCIPAL.email)
+  const [correspondingEmail, setCorrespondingEmail] = useState('')
 
   const [notification, setNotification] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(null)
 
-  // ---------------------------------------------------------------------------
-  // 2. PERSISTENCIA Y NOTIFICACIONES
-  // ---------------------------------------------------------------------------
-  useEffect(() => {
-    guardarTrabajos(works)
-  }, [works])
+  const abierta = recepcionAbierta(edicion)
 
+  // 2. CARGAR DATOS DESDE POSTGRESQL
   useEffect(() => {
-    if (!notification) {
-      return
+    let activo = true
+
+    async function cargarDatos() {
+      setCargando(true)
+
+      try {
+        const [edicionActual, trabajos, usuario] = await Promise.all([
+          obtenerEdicionActual(),
+          listarTrabajos(),
+          cargarMiPerfil(),
+        ])
+
+        if (!activo) return
+
+        const autor = crearAutorPrincipal(usuario)
+
+        setEdicion(edicionActual)
+        setPerfil(usuario)
+
+        setWorks(
+          trabajos.map((trabajo) => ({
+            ...adaptarTrabajo(trabajo),
+            esAutor: trabajo.autorId === usuario.id,
+          }))
+        )
+
+        setCoauthors([autor])
+        setCorrespondingEmail(autor.email)
+      } catch (error) {
+        if (activo) {
+          setNotification({
+            type: 'warning',
+            text: error.message,
+          })
+        }
+      } finally {
+        if (activo) setCargando(false)
+      }
     }
+
+    cargarDatos()
+
+    return () => {
+      activo = false
+    }
+  }, [])
+
+  // Oculta las notificaciones después de unos segundos.
+  useEffect(() => {
+    if (!notification) return
 
     const timer = setTimeout(() => {
       setNotification(null)
@@ -113,22 +243,44 @@ function Hu3Page({ initialView = 'list' }) {
     return () => clearTimeout(timer)
   }, [notification])
 
-  // ---------------------------------------------------------------------------
-  // 3. DATOS CALCULADOS PARA LA VISTA
-  // ---------------------------------------------------------------------------
-  const selectedWork = works.filter((work) => work.id === selectedId)[0]
+  // 3. DATOS PARA MOSTRAR EN PANTALLA
+  const selectedWork = works.find(
+    (work) => work.id === selectedId
+  )
 
   const filteredWorks = works.filter((work) => {
-    const matchesStatus = filter === 'Todos' || work.status === filter
-    const searchText = `${work.title} ${work.id} ${work.axis}`.toLowerCase()
-    const matchesSearch = searchText.includes(query.toLowerCase())
+    const matchesStatus =
+      filter === 'Todos' || work.status === filter
+
+    const searchText =
+      `${work.title} ${work.id} ${work.axis}`.toLowerCase()
+
+    const matchesSearch =
+      searchText.includes(query.toLowerCase())
 
     return matchesStatus && matchesSearch
   })
 
-  // ---------------------------------------------------------------------------
-  // 4. NAVEGACIÓN DENTRO DE HU-3
-  // ---------------------------------------------------------------------------
+  const fechaLimite = edicion?.recepcionFecha
+    ? edicion.recepcionFecha.split('-').reverse().join('/')
+    : 'Sin configurar'
+
+  const horaLimite = edicion?.recepcionHora || ''
+
+  const diasRestantes = edicion?.recepcionFecha && edicion?.recepcionHora
+    ? Math.max(
+        0,
+        Math.ceil(
+          (
+            new Date(
+              `${edicion.recepcionFecha}T${edicion.recepcionHora}:00-05:00`
+            ).getTime() - Date.now()
+          ) / 86400000
+        )
+      )
+    : 0
+
+  // 4. NAVEGACIÓN
   function goToList() {
     setView('list')
     setErrors({})
@@ -144,10 +296,18 @@ function Hu3Page({ initialView = 'list' }) {
   }
 
   function startNewWork() {
-    if (!RECEPCION_ABIERTA) {
+    if (!abierta) {
       setNotification({
         type: 'warning',
-        text: 'La recepción está cerrada y ya no se pueden registrar trabajos.',
+        text: 'La recepción de trabajos está cerrada.',
+      })
+      return
+    }
+
+    if (!perfil) {
+      setNotification({
+        type: 'warning',
+        text: 'Inicia sesión con una cuenta de autor.',
       })
       return
     }
@@ -160,9 +320,7 @@ function Hu3Page({ initialView = 'list' }) {
     setView('detail')
   }
 
-  // ---------------------------------------------------------------------------
-  // 5. MANEJO DEL FORMULARIO GENERAL
-  // ---------------------------------------------------------------------------
+  // 5. FORMULARIO
   function updateFormField(field, value) {
     setForm((current) => ({
       ...current,
@@ -181,39 +339,36 @@ function Hu3Page({ initialView = 'list' }) {
 
   function validateGeneralData() {
     const nextErrors = {}
-    let hasErrors = false
 
     if (!form.title.trim()) {
       nextErrors.title = 'Ingrese el título del trabajo.'
-      hasErrors = true
     }
 
     if (!form.axis) {
       nextErrors.axis = 'Seleccione un eje temático.'
-      hasErrors = true
     }
 
     if (!form.abstract.trim()) {
       nextErrors.abstract = 'Ingrese el resumen del trabajo.'
-      hasErrors = true
     } else if (form.abstract.length > 1500) {
-      nextErrors.abstract = 'El resumen no puede superar los 1 500 caracteres.'
-      hasErrors = true
+      nextErrors.abstract =
+        'El resumen no puede superar los 1 500 caracteres.'
     }
 
     if (form.keywords.length < 3) {
       nextErrors.keywords = 'Agregue al menos 3 palabras clave.'
-      hasErrors = true
+    } else if (form.keywords.length > 8) {
+      nextErrors.keywords = 'Puede registrar hasta 8 palabras clave.'
     }
 
     if (!form.url.trim().startsWith('https://')) {
-      nextErrors.url = 'Ingrese una URL completa que empiece con https://'
-      hasErrors = true
+      nextErrors.url =
+        'Ingrese una URL completa que empiece con https://'
     }
 
     setErrors(nextErrors)
 
-    return !hasErrors
+    return Object.keys(nextErrors).length === 0
   }
 
   function continueToCoauthors() {
@@ -223,9 +378,7 @@ function Hu3Page({ initialView = 'list' }) {
     }
   }
 
-  // ---------------------------------------------------------------------------
   // 6. PALABRAS CLAVE
-  // ---------------------------------------------------------------------------
   function changeKeywordInput(value) {
     setForm((current) => ({
       ...current,
@@ -236,14 +389,11 @@ function Hu3Page({ initialView = 'list' }) {
   function addKeyword() {
     const keyword = form.keywordInput.trim()
 
-    if (!keyword) {
-      return
-    }
+    if (!keyword) return
 
-    const repeatedKeywords = form.keywords.filter(
-      (item) => item.toLowerCase() === keyword.toLowerCase(),
+    const repeated = form.keywords.some(
+      (item) => item.toLowerCase() === keyword.toLowerCase()
     )
-    const repeated = repeatedKeywords.length > 0
 
     if (repeated) {
       setErrors((current) => ({
@@ -276,13 +426,13 @@ function Hu3Page({ initialView = 'list' }) {
   function removeKeyword(keyword) {
     setForm((current) => ({
       ...current,
-      keywords: current.keywords.filter((item) => item !== keyword),
+      keywords: current.keywords.filter(
+        (item) => item !== keyword
+      ),
     }))
   }
 
-  // ---------------------------------------------------------------------------
   // 7. COAUTORES
-  // ---------------------------------------------------------------------------
   function changeNewAuthor(field, value) {
     setNewAuthor((current) => ({
       ...current,
@@ -297,41 +447,44 @@ function Hu3Page({ initialView = 'list' }) {
 
   function addCoauthor() {
     const nextErrors = {}
-    let hasErrors = false
     const email = newAuthor.email.trim()
-    const maximumCoauthors = TIPOS_TRABAJO[form.type].coauthors
+
+    // El máximo se obtiene de HU-2.
+    const tipoActual = edicion?.tipos.find(
+      (tipo) => tipo.nombre === form.type
+    )
+
+    const maximumCoauthors =
+      tipoActual?.maxCoautores ?? 0
 
     if (!newAuthor.name.trim()) {
       nextErrors.name = 'Ingrese el nombre completo.'
-      hasErrors = true
     }
 
     if (!email.includes('@') || !email.includes('.')) {
       nextErrors.email = 'Ingrese un correo válido.'
-      hasErrors = true
     }
 
     if (!newAuthor.institution.trim()) {
       nextErrors.institution = 'Ingrese la institución.'
-      hasErrors = true
     }
 
-    const repeatedAuthors = coauthors.filter(
-      (author) => author.email.toLowerCase() === email.toLowerCase(),
+    const repeatedEmail = coauthors.some(
+      (author) =>
+        author.email.toLowerCase() === email.toLowerCase()
     )
-    const repeatedEmail = repeatedAuthors.length > 0
 
     if (repeatedEmail) {
-      nextErrors.email = 'Este correo ya figura entre los autores.'
-      hasErrors = true
+      nextErrors.email =
+        'Este correo ya figura entre los autores.'
     }
 
     if (coauthors.length - 1 >= maximumCoauthors) {
-      nextErrors.name = `Este tipo admite hasta ${maximumCoauthors} coautores.`
-      hasErrors = true
+      nextErrors.name =
+        `Este tipo admite hasta ${maximumCoauthors} coautores.`
     }
 
-    if (hasErrors) {
+    if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors)
       return
     }
@@ -349,34 +502,43 @@ function Hu3Page({ initialView = 'list' }) {
   }
 
   function removeCoauthor(email) {
-    setCoauthors((current) => current.filter((author) => author.email !== email))
+    setCoauthors((current) =>
+      current.filter((author) => author.email !== email)
+    )
 
     if (correspondingEmail === email) {
-      setCorrespondingEmail(AUTOR_PRINCIPAL.email)
+      setCorrespondingEmail(perfil?.email || '')
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 8. CREAR Y EDITAR TRABAJOS
-  // ---------------------------------------------------------------------------
+  // 8. EDITAR TRABAJOS
   function startEdit(work) {
-    if (!RECEPCION_ABIERTA) {
+    if (!abierta) {
       setNotification({
         type: 'warning',
-        text: 'La recepción está cerrada. El trabajo se encuentra en modo lectura.',
+        text: 'La recepción está cerrada. El trabajo está en modo lectura.',
       })
-      return
+      return false
     }
 
-    if (work.status !== 'Borrador' && work.status !== 'Enviado') {
+    if (!work.esAutor) {
       setNotification({
         type: 'warning',
-        text: 'Solo se pueden editar borradores o trabajos enviados mientras la recepción esté abierta.',
+        text: 'Solo el autor principal puede editar el trabajo.',
       })
-      return
+      return false
+    }
+
+    if (!['Borrador', 'Enviado'].includes(work.status)) {
+      setNotification({
+        type: 'warning',
+        text: 'Este trabajo ya no se puede editar.',
+      })
+      return false
     }
 
     setEditingId(work.id)
+
     setForm({
       title: work.title,
       type: work.type,
@@ -389,133 +551,208 @@ function Hu3Page({ initialView = 'list' }) {
 
     setCoauthors(work.authors.map((author) => ({ ...author })))
 
-    const correspondingAuthor = work.authors.filter((author) => author.corresponding)[0]
+    const correspondingAuthor = work.authors.find(
+      (author) => author.corresponding
+    )
+
     setCorrespondingEmail(
-      correspondingAuthor ? correspondingAuthor.email : AUTOR_PRINCIPAL.email,
+      correspondingAuthor?.email || perfil?.email || ''
     )
 
     setNewAuthor(crearCoautorVacio())
     setErrors({})
     setStep(1)
     setView('form')
+
+    return true
   }
 
   function prepareDraftToSend(work) {
-    startEdit(work)
-    setStep(3)
+    if (startEdit(work)) {
+      setStep(3)
+    }
   }
 
-  function saveWork(sendToCommittee) {
-    if (!RECEPCION_ABIERTA) {
+  // 9. GUARDAR Y ENVIAR A POSTGRESQL
+  async function saveWork(sendToCommittee) {
+    if (guardando) return
+
+    if (!abierta) {
       setNotification({
         type: 'warning',
-        text: 'La recepción está cerrada. Ya no se pueden guardar cambios.',
+        text: 'La recepción de trabajos está cerrada.',
       })
       return
     }
 
-    if (sendToCommittee && !validateGeneralData()) {
+    if (!perfil || !edicion) {
+      setNotification({
+        type: 'warning',
+        text: 'No se pudo cargar tu cuenta o la edición.',
+      })
+      return
+    }
+
+    // Por ahora el backend exige los campos completos
+    // incluso cuando se guarda como borrador.
+    if (!validateGeneralData()) {
       setStep(1)
       return
     }
 
-    const correspondingAuthors = coauthors.filter(
-      (author) => author.email === correspondingEmail,
+    const correspondingAuthor = coauthors.some(
+      (author) => author.email === correspondingEmail
     )
-    const hasCorrespondingAuthor = correspondingAuthors.length > 0
 
-    if (sendToCommittee && !hasCorrespondingAuthor) {
+    if (sendToCommittee && !correspondingAuthor) {
       setNotification({
         type: 'warning',
-        text: 'Seleccione un autor de correspondencia antes de continuar.',
+        text: 'Seleccione un autor de correspondencia.',
       })
       setStep(2)
       return
     }
 
-    const existingWork = works.filter((work) => work.id === editingId)[0]
-    const id = editingId || generarCodigoTrabajo(works)
-    const date = obtenerFechaActual()
-    const savedAt = `${date} · ${obtenerHoraActual()}`
+    const tipoActual = edicion.tipos.find(
+      (tipo) => tipo.nombre === form.type
+    )
 
-    let status = 'Borrador'
-
-    if (sendToCommittee) {
-      status = 'Enviado'
-    } else if (existingWork && existingWork.status === 'Enviado') {
-      status = 'Enviado'
-    }
-
-    const savedWork = {
-      id,
-      title: form.title.trim() || 'Trabajo sin título',
-      type: form.type,
-      axis: form.axis || 'Sin eje temático',
-      abstract: form.abstract.trim() || 'Resumen pendiente de completar.',
-      keywords: [...form.keywords],
-      url: form.url.trim(),
-      status,
-      created: existingWork ? existingWork.created : date,
-      savedAt,
-      authors: coauthors.map((author) => ({
-        ...author,
-        corresponding: author.email === correspondingEmail,
-      })),
-      score: existingWork ? existingWork.score : null,
-      scores: existingWork ? existingWork.scores : undefined,
-      session: existingWork ? existingWork.session : undefined,
-      feedback: existingWork && existingWork.feedback ? existingWork.feedback : [],
-    }
-
-    if (editingId) {
-      setWorks((current) =>
-        current.map((work) => (work.id === editingId ? savedWork : work)),
-      )
-    } else {
-      setWorks((current) => [savedWork, ...current])
-    }
-
-    setSelectedId(id)
-    setView('detail')
-
-    setNotification({
-      type: 'success',
-      text: sendToCommittee
-        ? `Trabajo enviado correctamente. Código asignado: ${id}.`
-        : `Borrador ${editingId ? 'actualizado' : 'guardado'} correctamente.`,
-    })
-  }
-
-  // ---------------------------------------------------------------------------
-  // 9. RETIRO Y ELIMINACIÓN
-  // ---------------------------------------------------------------------------
-  function removeWork(work) {
-    if (!RECEPCION_ABIERTA) {
-      setConfirmDelete(null)
+    if (
+      !tipoActual ||
+      coauthors.length - 1 > tipoActual.maxCoautores
+    ) {
       setNotification({
         type: 'warning',
-        text: 'La recepción está cerrada. Ya no se pueden retirar trabajos.',
+        text: 'Revise la cantidad de coautores permitidos.',
+      })
+      setStep(2)
+      return
+    }
+
+    setGuardando(true)
+
+    try {
+      const datos = prepararTrabajo(form, coauthors, edicion)
+
+      const trabajoAnterior = works.find(
+        (work) => work.id === editingId
+      )
+
+      let guardado
+
+      if (trabajoAnterior) {
+        guardado = await editarTrabajo(
+          trabajoAnterior.dbId,
+          datos
+        )
+      } else {
+        guardado = await crearTrabajo(datos)
+      }
+
+      // Enviar solamente si todavía está en borrador.
+      if (sendToCommittee && guardado.estado === 'borrador') {
+        await enviarTrabajo(guardado.id)
+      }
+
+      // Recuperamos los datos completos con sus relaciones.
+      const actualizado = await obtenerTrabajo(guardado.id)
+
+      const trabajoAdaptado = {
+        ...adaptarTrabajo(actualizado),
+        esAutor: actualizado.autorId === perfil.id,
+      }
+
+      setWorks((current) => {
+        const existe = current.some(
+          (work) => work.dbId === trabajoAdaptado.dbId
+        )
+
+        if (existe) {
+          return current.map((work) =>
+            work.dbId === trabajoAdaptado.dbId
+              ? trabajoAdaptado
+              : work
+          )
+        }
+
+        return [trabajoAdaptado, ...current]
+      })
+
+      setEditingId(trabajoAdaptado.id)
+      setSelectedId(trabajoAdaptado.id)
+      setView('detail')
+
+      setNotification({
+        type: 'success',
+        text: sendToCommittee
+          ? `Trabajo enviado correctamente. Código: ${trabajoAdaptado.id}.`
+          : 'Trabajo guardado correctamente en la base de datos.',
+      })
+    } catch (error) {
+      setNotification({
+        type: 'warning',
+        text: error.message,
+      })
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  // 10. RETIRAR TRABAJOS
+  async function removeWork(work) {
+    if (guardando) return
+
+    setConfirmDelete(null)
+
+    if (!abierta) {
+      setNotification({
+        type: 'warning',
+        text: 'La recepción está cerrada.',
       })
       return
     }
 
-    setWorks((current) => current.filter((item) => item.id !== work.id))
-    setConfirmDelete(null)
-    setView('list')
-    navigate('/mis-trabajos')
+    if (!work.esAutor) {
+      setNotification({
+        type: 'warning',
+        text: 'Solo el autor principal puede retirar el trabajo.',
+      })
+      return
+    }
 
-    setNotification({
-      type: 'success',
-      text:
-        work.status === 'Borrador'
-          ? `Se eliminó el borrador ${work.id}.`
-          : `Se retiró el trabajo ${work.id} de esta edición.`,
-    })
+    setGuardando(true)
+
+    try {
+      await retirarTrabajo(work.dbId)
+
+      // El backend conserva el registro con estado retirado.
+      setWorks((current) =>
+        current.map((item) =>
+          item.dbId === work.dbId
+            ? { ...item, status: 'Retirado' }
+            : item
+        )
+      )
+
+      setSelectedId(null)
+      setView('list')
+      navigate('/mis-trabajos')
+
+      setNotification({
+        type: 'success',
+        text: `Se retiró el trabajo ${work.id}.`,
+      })
+    } catch (error) {
+      setNotification({
+        type: 'warning',
+        text: error.message,
+      })
+    } finally {
+      setGuardando(false)
+    }
   }
 
-  // ---------------------------------------------------------------------------
-  // 10. FILTROS Y BÚSQUEDA
-  // ---------------------------------------------------------------------------
+  // 11. FILTROS
   function changeStatusFilter(status) {
     setFilter(status)
     setView('list')
@@ -526,15 +763,51 @@ function Hu3Page({ initialView = 'list' }) {
     setQuery('')
   }
 
-  // ---------------------------------------------------------------------------
-  // 11. RENDER PRINCIPAL
-  // ---------------------------------------------------------------------------
+  // 12. INTERFAZ PRINCIPAL
   return (
     <div className="hu3">
       <div className="hu3-pagina">
-        {view !== 'detail' && <AvisoFechaLimite />}
 
-        {view === 'list' && (
+        {/* Fecha de recepción obtenida de HU-2 */}
+        {view !== 'detail' && edicion && (
+          <div
+            className={
+              abierta
+                ? 'hu3-fecha-limite'
+                : 'hu3-fecha-limite hu3-fecha-limite--cerrada'
+            }
+          >
+            <div>
+              {abierta
+                ? <Clock3 size={17} />
+                : <AlertTriangle size={17} />
+              }
+
+              <span>
+                <strong>
+                  {abierta
+                    ? 'Recepción abierta.'
+                    : 'Recepción cerrada.'}
+                </strong>{' '}
+                Fecha límite: {fechaLimite} a las {horaLimite}.
+              </span>
+            </div>
+
+            <strong className="hu3-fecha-limite__contador">
+              {abierta
+                ? `Faltan ${diasRestantes} días`
+                : 'Modo lectura'}
+            </strong>
+          </div>
+        )}
+
+        {cargando && (
+          <div className="hu3-panel" role="status">
+            Cargando trabajos desde la base de datos...
+          </div>
+        )}
+
+        {!cargando && view === 'list' && (
           <ListaTrabajos
             works={works}
             filteredWorks={filteredWorks}
@@ -550,18 +823,30 @@ function Hu3Page({ initialView = 'list' }) {
           />
         )}
 
-        {view === 'form' && (
+        {!cargando && view === 'form' && (
           <section className="hu3-contenido">
             <div className="hu3-encabezado-pagina">
               <div>
-                <p className="hu3-sobretitulo">ENVÍO DE TRABAJOS</p>
-                <h1>{editingId ? 'Editar trabajo' : 'Nuevo trabajo'}</h1>
+                <p className="hu3-sobretitulo">
+                  ENVÍO DE TRABAJOS
+                </p>
+
+                <h1>
+                  {editingId
+                    ? 'Editar trabajo'
+                    : 'Nuevo trabajo'}
+                </h1>
+
                 <p className="hu3-subtitulo">
                   Paso {step} de 3 · {obtenerNombrePaso(step)}
                 </p>
               </div>
 
-              <button className="hu3-btn hu3-btn--texto" onClick={returnToList} type="button">
+              <button
+                className="hu3-btn hu3-btn--texto"
+                onClick={returnToList}
+                type="button"
+              >
                 <ArrowLeft size={16} />
                 Volver a mis trabajos
               </button>
@@ -571,6 +856,7 @@ function Hu3Page({ initialView = 'list' }) {
 
             {step === 1 && (
               <PasoDatosGenerales
+                edicion={edicion}
                 form={form}
                 errors={errors}
                 onFieldChange={updateFormField}
@@ -585,6 +871,7 @@ function Hu3Page({ initialView = 'list' }) {
 
             {step === 2 && (
               <PasoCoautores
+                edicion={edicion}
                 form={form}
                 coauthors={coauthors}
                 correspondingEmail={correspondingEmail}
@@ -615,12 +902,20 @@ function Hu3Page({ initialView = 'list' }) {
                 onSend={() => saveWork(true)}
               />
             )}
+
+            {guardando && (
+              <p role="status">
+                Guardando los cambios en PostgreSQL...
+              </p>
+            )}
           </section>
         )}
 
-        {view === 'presentation' && <MiPresentacion works={works} />}
+        {!cargando && view === 'presentation' && (
+          <MiPresentacion works={works} />
+        )}
 
-        {view === 'detail' && selectedWork && (
+        {!cargando && view === 'detail' && selectedWork && (
           <DetalleTrabajo
             work={selectedWork}
             onBack={returnToList}

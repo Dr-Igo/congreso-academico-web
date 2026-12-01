@@ -1,3 +1,4 @@
+
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,10 +8,10 @@ import {
   Link as LinkIcon,
   X,
 } from 'lucide-react'
-import { EJES_TEMATICOS, TIPOS_TRABAJO } from '../datos'
 
 function PasoDatosGenerales({
   form,
+  edicion,
   errors,
   onFieldChange,
   onTypeChange,
@@ -20,8 +21,16 @@ function PasoDatosGenerales({
   onSaveDraft,
   onContinue,
 }) {
-  const hasErrors = Object.keys(errors).length > 0
-  const selectedType = TIPOS_TRABAJO[form.type]
+  const hasErrors = Object.values(errors).some(Boolean)
+
+  // Los tipos y ejes vienen de la configuración de HU-2.
+  const tipos = edicion?.tipos ?? []
+  const ejes = edicion?.ejes ?? []
+
+  // Busca los requisitos del tipo seleccionado.
+  const selectedType = tipos.find(
+    (tipo) => tipo.nombre === form.type
+  )
 
   const handleKeywordKeyDown = (event) => {
     if (event.key === 'Enter' || event.key === ',') {
@@ -59,7 +68,9 @@ function PasoDatosGenerales({
             id="title"
             maxLength="180"
             value={form.title}
-            onChange={(event) => onFieldChange('title', event.target.value)}
+            onChange={(event) =>
+              onFieldChange('title', event.target.value)
+            }
             placeholder="Escribe el título completo de tu investigación"
           />
           <div className="hu3-campo-meta">
@@ -77,12 +88,15 @@ function PasoDatosGenerales({
             </label>
             <select
               id="type"
-              value={form.type}
-              onChange={(event) => onTypeChange(event.target.value)}
+              value={selectedType ? form.type : ''}
+              onChange={(event) =>
+                onTypeChange(event.target.value)
+              }
             >
-              {Object.keys(TIPOS_TRABAJO).map((type) => (
-                <option key={type} value={type}>
-                  {type}
+              <option value="">Selecciona un tipo</option>
+              {tipos.map((tipo) => (
+                <option key={tipo.id} value={tipo.nombre}>
+                  {tipo.nombre}
                 </option>
               ))}
             </select>
@@ -93,19 +107,27 @@ function PasoDatosGenerales({
               Eje temático <em>*</em>
             </label>
             <select
-              className={errors.axis ? 'hu3-campo-invalido' : ''}
+              className={
+                errors.axis ? 'hu3-campo-invalido' : ''
+              }
               id="axis"
               value={form.axis}
-              onChange={(event) => onFieldChange('axis', event.target.value)}
+              onChange={(event) =>
+                onFieldChange('axis', event.target.value)
+              }
             >
               <option value="">Selecciona un eje</option>
-              {EJES_TEMATICOS.map((axis) => (
-                <option key={axis} value={axis}>
-                  {axis}
+              {ejes.map((eje) => (
+                <option key={eje.id} value={eje.nombre}>
+                  {eje.nombre}
                 </option>
               ))}
             </select>
-            {errors.axis && <small className="hu3-error-texto">{errors.axis}</small>}
+            {errors.axis && (
+              <small className="hu3-error-texto">
+                {errors.axis}
+              </small>
+            )}
           </div>
         </div>
 
@@ -118,14 +140,22 @@ function PasoDatosGenerales({
             rows="6"
             maxLength="1600"
             value={form.abstract}
-            onChange={(event) => onFieldChange('abstract', event.target.value)}
+            onChange={(event) =>
+              onFieldChange('abstract', event.target.value)
+            }
             placeholder="Describe el objetivo, la metodología y los principales aportes del trabajo…"
           />
           <div className="hu3-campo-meta">
             <span className={errors.abstract ? 'hu3-error-texto' : ''}>
               {errors.abstract || 'Máximo 1 500 caracteres.'}
             </span>
-            <span className={form.abstract.length > 1500 ? 'hu3-error-texto' : ''}>
+            <span
+              className={
+                form.abstract.length > 1500
+                  ? 'hu3-error-texto'
+                  : ''
+              }
+            >
               {form.abstract.length}/1500
             </span>
           </div>
@@ -153,19 +183,26 @@ function PasoDatosGenerales({
             <input
               id="keyword-input"
               value={form.keywordInput}
-              onChange={(event) => onKeywordInputChange(event.target.value)}
+              onChange={(event) =>
+                onKeywordInputChange(event.target.value)
+              }
               onKeyDown={handleKeywordKeyDown}
               placeholder="Escribe una palabra y presiona Enter…"
             />
 
-            <button className="hu3-palabra-agregar" onClick={onAddKeyword} type="button">
+            <button
+              className="hu3-palabra-agregar"
+              onClick={onAddKeyword}
+              type="button"
+            >
               Agregar
             </button>
           </div>
 
           <div className="hu3-campo-meta">
             <span className={errors.keywords ? 'hu3-error-texto' : ''}>
-              {errors.keywords || 'Agrega entre 3 y 8 palabras clave.'}
+              {errors.keywords ||
+                'Agrega entre 3 y 8 palabras clave.'}
             </span>
             <span>{form.keywords.length}/8</span>
           </div>
@@ -180,21 +217,38 @@ function PasoDatosGenerales({
             <input
               id="url"
               value={form.url}
-              onChange={(event) => onFieldChange('url', event.target.value)}
+              onChange={(event) =>
+                onFieldChange('url', event.target.value)
+              }
               placeholder="https://drive.ulima.edu.pe/mi-trabajo.pdf"
             />
           </div>
-          <small className={errors.url ? 'hu3-error-texto' : 'hu3-ayuda-texto'}>
-            {errors.url || 'El enlace debe permitir acceso de lectura al comité y a los revisores.'}
+          <small
+            className={
+              errors.url
+                ? 'hu3-error-texto'
+                : 'hu3-ayuda-texto'
+            }
+          >
+            {errors.url ||
+              'El enlace debe permitir acceso de lectura al comité y a los revisores.'}
           </small>
         </div>
 
         <div className="hu3-formulario-acciones">
-          <button className="hu3-btn hu3-btn--secundario" onClick={onSaveDraft} type="button">
+          <button
+            className="hu3-btn hu3-btn--secundario"
+            onClick={onSaveDraft}
+            type="button"
+          >
             <FileText size={16} />
             Guardar como borrador
           </button>
-          <button className="hu3-btn hu3-btn--primario" onClick={onContinue} type="button">
+          <button
+            className="hu3-btn hu3-btn--primario"
+            onClick={onContinue}
+            type="button"
+          >
             Continuar a coautores
             <ArrowRight size={16} />
           </button>
@@ -206,13 +260,31 @@ function PasoDatosGenerales({
           <div className="hu3-panel-lateral__icono">
             <BookOpen size={18} />
           </div>
+
           <h3>Requisitos del tipo elegido</h3>
-          <p>
-            <strong>{form.type}</strong> · {selectedType.maximo.toLocaleString('es-PE')}{' '}
-            {selectedType.unidad} · {selectedType.formato}.
-          </p>
-          <p>Admite hasta {selectedType.coautores} coautores.</p>
+
+          {selectedType ? (
+            <>
+              <p>
+                <strong>{selectedType.nombre}</strong>
+                {' · '}
+                {selectedType.extension}
+                {' · '}
+                {selectedType.formato}.
+              </p>
+
+              <p>
+                Admite hasta {selectedType.maxCoautores} coautores.
+              </p>
+            </>
+          ) : (
+            <p>
+              Selecciona un tipo de trabajo para consultar sus requisitos.
+            </p>
+          )}
+
           <div className="hu3-separador" />
+
           <p className="hu3-texto-suave">
             Puedes cambiar el tipo mientras el trabajo permanezca editable.
           </p>
@@ -224,9 +296,16 @@ function PasoDatosGenerales({
             Antes de enviar
           </h3>
           <ul>
-            <li>El documento no debe contener los nombres de los autores: la revisión es ciega.</li>
-            <li>Verifica que el enlace permita la lectura del archivo.</li>
-            <li>Podrás editar el trabajo hasta el cierre de la recepción.</li>
+            <li>
+              El documento no debe contener los nombres de los autores:
+              la revisión es ciega.
+            </li>
+            <li>
+              Verifica que el enlace permita la lectura del archivo.
+            </li>
+            <li>
+              Podrás editar el trabajo hasta el cierre de la recepción.
+            </li>
           </ul>
         </div>
       </aside>
