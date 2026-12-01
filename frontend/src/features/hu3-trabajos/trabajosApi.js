@@ -1,7 +1,6 @@
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 
-// Obtiene el token que utilizará HU-1 al iniciar sesión.
 function obtenerToken() {
   return sessionStorage.getItem('congreso-api-token')
     || localStorage.getItem('congreso-api-token')
@@ -36,7 +35,6 @@ async function solicitar(ruta, metodo = 'GET', datos) {
   return resultado
 }
 
-// Obtener la edición vigente con sus ejes y tipos de trabajo.
 export async function obtenerEdicionActual() {
   const respuesta = await fetch(`${API_URL}/api/ediciones/actual`)
   const datos = await respuesta.json()
@@ -48,7 +46,6 @@ export async function obtenerEdicionActual() {
   return datos
 }
 
-// Convierte un trabajo de PostgreSQL al formato de nuestra pantalla.
 export function adaptarTrabajo(trabajo) {
   const estados = {
     borrador: 'Borrador',
@@ -60,6 +57,11 @@ export function adaptarTrabajo(trabajo) {
   }
 
   const autor = trabajo.autor
+
+  // Recuperar el contacto guardado en PostgreSQL.
+  const contacto = (
+    trabajo.correoCorrespondencia || autor.correo
+  ).toLowerCase()
 
   return {
     id: trabajo.codigo,
@@ -81,13 +83,13 @@ export function adaptarTrabajo(trabajo) {
         name: `${autor.nombres} ${autor.apellidos}`,
         email: autor.correo,
         institution: autor.institucion,
-        corresponding: true,
+        corresponding: autor.correo.toLowerCase() === contacto,
       },
       ...trabajo.coautores.map(coautor => ({
         name: coautor.nombre,
         email: coautor.correo,
         institution: coautor.institucion,
-        corresponding: false,
+        corresponding: coautor.correo.toLowerCase() === contacto,
       })),
     ],
     score: null,
@@ -96,8 +98,12 @@ export function adaptarTrabajo(trabajo) {
   }
 }
 
-// Convierte el formulario a los campos que espera nuestro backend.
-export function prepararTrabajo(form, coautores, edicion) {
+export function prepararTrabajo(
+  form,
+  coautores,
+  edicion,
+  correspondingEmail
+) {
   const eje = edicion.ejes.find(e => e.nombre === form.axis)
   const tipo = edicion.tipos.find(t => t.nombre === form.type)
 
@@ -112,6 +118,10 @@ export function prepararTrabajo(form, coautores, edicion) {
     tipoId: tipo.id,
     palabrasClave: form.keywords.join(', '),
     enlaceDocumento: form.url,
+
+    // Enviar la selección a la API.
+    correoCorrespondencia: correspondingEmail,
+
     coautores: coautores.slice(1).map(coautor => ({
       nombre: coautor.name,
       correo: coautor.email,
@@ -120,10 +130,9 @@ export function prepararTrabajo(form, coautores, edicion) {
   }
 }
 
-
 export const listarTrabajos = () => solicitar('')
-export const obtenerTrabajo = (id) => solicitar(`/${id}`)
-export const crearTrabajo = (datos) => solicitar('', 'POST', datos)
+export const obtenerTrabajo = id => solicitar(`/${id}`)
+export const crearTrabajo = datos => solicitar('', 'POST', datos)
 export const editarTrabajo = (id, datos) => solicitar(`/${id}`, 'PUT', datos)
-export const enviarTrabajo = (id) => solicitar(`/${id}/enviar`, 'PATCH')
-export const retirarTrabajo = (id) => solicitar(`/${id}/retirar`, 'PATCH')
+export const enviarTrabajo = id => solicitar(`/${id}/enviar`, 'PATCH')
+export const retirarTrabajo = id => solicitar(`/${id}/retirar`, 'PATCH')

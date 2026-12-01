@@ -632,7 +632,13 @@ function Hu3Page({ initialView = 'list' }) {
     setGuardando(true)
 
     try {
-      const datos = prepararTrabajo(form, coauthors, edicion)
+      const datos = prepararTrabajo(
+        
+          form,
+          coauthors,
+          edicion,
+          correspondingEmail
+        )
 
       const trabajoAnterior = works.find(
         (work) => work.id === editingId
