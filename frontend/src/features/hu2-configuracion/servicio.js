@@ -47,6 +47,8 @@ export function aDatosGenerales(edicion) {
 export const obtenerEdicionActual = () => pedir("/ediciones/actual")
 export const guardarDatosEdicion = (id, datos) => pedir("/ediciones/" + id, "PUT", datos)
 export const guardarFechas = (id, fechas) => pedir("/ediciones/" + id + "/fechas", "PUT", fechas)
+// Números reales de la edición: trabajos recibidos, borradores, enviados, revisores y trabajos por eje
+export const obtenerActividad = (id) => pedir("/ediciones/" + id + "/actividad")
 export const cerrarRecepcion = (id) => pedir("/ediciones/" + id + "/estado", "PATCH", { estado: "revision" })
 
 // ---------- Formatos (lista del desplegable) ----------

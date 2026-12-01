@@ -9,7 +9,6 @@ function ModalEje({ eje, ejes, onCancelar, onGuardar }) {
   const [nombre, setNombre] = useState(eje ? eje.nombre : "")
   const [descripcion, setDescripcion] = useState(eje ? eje.descripcion : "")
   const [responsable, setResponsable] = useState(eje ? eje.responsable : "")
-  const [trabajos, setTrabajos] = useState(eje ? String(eje.trabajos) : "0")
 
   const nombreLimpio = nombre.trim()
   const repetido = ejes.some(
@@ -21,12 +20,10 @@ function ModalEje({ eje, ejes, onCancelar, onGuardar }) {
   function guardar(e) {
     e.preventDefault()
     if (!puedeGuardar) return
-    const cantidad = Math.max(0, parseInt(trabajos, 10) || 0)
     onGuardar({
       nombre: nombreLimpio,
       descripcion: descripcion.trim(),
       responsable: responsable.trim(),
-      trabajos: cantidad,
     })
   }
 
@@ -75,29 +72,22 @@ function ModalEje({ eje, ejes, onCancelar, onGuardar }) {
             onChange={(e) => setResponsable(e.target.value)}
           />
         </div>
-        <div className="cfg-grupo">
-        <label className="cfg-etiqueta" htmlFor="eje-trabajos">Trabajos recibidos</label>
-        <input
-          id="eje-trabajos"
-          className="cfg-campo"
-          type="number"
-          min="0"
-          value={trabajos}
-          onChange={(e) => setTrabajos(e.target.value)}
-        />
-        </div>
       </Modal>
     </form>
   )
 }
 
 // ---------- Pestaña ----------
-export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar, edicionId }) {
+export default function PestanaEjes({
+  activa, onCambiar, ejes, setEjes, avisar, edicionId, actividad, recargarActividad,
+}) {
   const [modal, setModal] = useState(null) // null | "nuevo" | un eje (para editar)
   const [porEliminar, setPorEliminar] = useState(null)
   const [bloqueo, setBloqueo] = useState("")
 
-  const totalTrabajos = ejes.reduce((suma, e) => suma + e.trabajos, 0)
+  // Trabajos reales de cada eje (vienen del API, de la tabla de la HU-3)
+  const trabajosDe = (eje) => actividad.trabajosPorEje[eje.id] ?? 0
+  const totalTrabajos = actividad.trabajosRecibidos
   const subtitulo =
     ejes.length === 0
       ? "Sin ejes configurados"
@@ -123,10 +113,11 @@ export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar, 
   }
 
   function pedirEliminar(eje) {
-    if (eje.trabajos > 0) {
+    const cantidad = trabajosDe(eje)
+    if (cantidad > 0) {
       setBloqueo(
-        "No se puede eliminar «" + eje.nombre + "»: tiene " + eje.trabajos +
-        (eje.trabajos === 1 ? " trabajo recibido" : " trabajos recibidos") +
+        "No se puede eliminar «" + eje.nombre + "»: tiene " + cantidad +
+        (cantidad === 1 ? " trabajo recibido" : " trabajos recibidos") +
         ". Primero reasigne los trabajos."
       )
     } else {
@@ -143,6 +134,7 @@ export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar, 
       avisar("Eje temático eliminado.")
     } catch (error) {
       avisar(error.message, true)
+      recargarActividad() // por si alguien registró un trabajo en ese eje hace poco
     }
     setPorEliminar(null)
   }
@@ -204,7 +196,7 @@ export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar, 
                     <td className="cfg-fuerte">{eje.nombre}</td>
                     <td className="cfg-suave cfg-tabla-desc">{eje.descripcion}</td>
                     <td className="cfg-suave">{eje.responsable}</td>
-                    <td className="cfg-der cfg-fuerte">{eje.trabajos}</td>
+                    <td className="cfg-der cfg-fuerte">{trabajosDe(eje)}</td>
                     <td className="cfg-der cfg-col-acciones">
                       <button type="button" className="cfg-enlace" onClick={() => setModal(eje)}>
                         Editar

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import "./ConfiguracionPage.css"
 import {
   obtenerEdicionActual,
   obtenerFormatos,
+  obtenerActividad,
   aDatosGenerales,
   aFechas,
 } from "./servicio"
@@ -23,6 +24,10 @@ export default function ConfiguracionPage() {
   const [fechas, setFechas] = useState(null)
   const [criterios, setCriterios] = useState([])
   const [formatos, setFormatos] = useState([])
+  // Números reales de la base: trabajos (HU-3) y revisores (HU-1)
+  const [actividad, setActividad] = useState({
+    trabajosRecibidos: 0, borradores: 0, enviados: 0, revisores: 0, trabajosPorEje: {},
+  })
   const [estado, setEstado] = useState("abierta") // "abierta" o "revision"
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState("")
@@ -41,6 +46,7 @@ export default function ConfiguracionPage() {
         setCriterios(datos.criterios)
         setEstado(datos.estado)
         setFormatos(listaFormatos.map((f) => f.nombre))
+        setActividad(await obtenerActividad(datos.id))
       } catch (error) {
         setErrorCarga("No se pudo cargar la configuración: " + error.message)
       } finally {
@@ -49,6 +55,16 @@ export default function ConfiguracionPage() {
     }
     cargar()
   }, [])
+
+  // Vuelve a pedir los números reales (por ejemplo, después de borrar un eje)
+  const recargarActividad = useCallback(async () => {
+    if (!edicionId) return
+    try {
+      setActividad(await obtenerActividad(edicionId))
+    } catch {
+      // Si falla, se quedan los números anteriores
+    }
+  }, [edicionId])
 
   // Muestra un aviso abajo durante 3 segundos (rojo si es un error)
   function avisar(texto, esError = false) {
@@ -63,7 +79,7 @@ export default function ConfiguracionPage() {
     return <div className="cfg"><p className="cfg-cargando">{errorCarga}</p></div>
   }
 
-  const comunes = { activa, onCambiar: setActiva, avisar, edicionId }
+  const comunes = { activa, onCambiar: setActiva, avisar, edicionId, actividad, recargarActividad }
 
   return (
     <div className="cfg">
