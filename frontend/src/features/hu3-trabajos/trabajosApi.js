@@ -50,6 +50,7 @@ export function adaptarTrabajo(trabajo) {
   const estados = {
     borrador: 'Borrador',
     enviado: 'Enviado',
+    en_revision: 'En revisión',
     revision: 'En revisión',
     aceptado: 'Aceptado',
     rechazado: 'Rechazado',
