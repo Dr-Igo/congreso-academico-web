@@ -2,6 +2,7 @@ import { useState } from "react"
 import MarcoPagina from "../componentes/MarcoPagina"
 import Modal, { ModalConfirmar } from "../componentes/Modal"
 import EstadoVacio from "../componentes/EstadoVacio"
+import { crearEje, actualizarEje, eliminarEje } from "../servicio"
 
 // ---------- Ventana para crear o editar un eje ----------
 function ModalEje({ eje, ejes, onCancelar, onGuardar }) {
@@ -91,7 +92,7 @@ function ModalEje({ eje, ejes, onCancelar, onGuardar }) {
 }
 
 // ---------- Pestaña ----------
-export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar }) {
+export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar, edicionId }) {
   const [modal, setModal] = useState(null) // null | "nuevo" | un eje (para editar)
   const [porEliminar, setPorEliminar] = useState(null)
   const [bloqueo, setBloqueo] = useState("")
@@ -103,15 +104,22 @@ export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar }
       : ejes.length + (ejes.length === 1 ? " eje configurado" : " ejes configurados") +
         " · " + totalTrabajos + " trabajos recibidos en total"
 
-  function guardarEje(datos) {
-    if (modal === "nuevo") {
-      setEjes([...ejes, { id: Date.now(), ...datos }])
-      avisar("Eje temático creado.")
-    } else {
-      setEjes(ejes.map((e) => (e.id === modal.id ? { ...e, ...datos } : e)))
-      avisar("Eje temático actualizado.")
+  // Crea (POST) o edita (PUT) el eje en el API y actualiza la tabla con lo que devuelve
+  async function guardarEje(datos) {
+    try {
+      if (modal === "nuevo") {
+        const creado = await crearEje(edicionId, datos)
+        setEjes([...ejes, creado])
+        avisar("Eje temático creado.")
+      } else {
+        const editado = await actualizarEje(modal.id, datos)
+        setEjes(ejes.map((e) => (e.id === editado.id ? editado : e)))
+        avisar("Eje temático actualizado.")
+      }
+      setModal(null)
+    } catch (error) {
+      avisar(error.message, true)
     }
-    setModal(null)
   }
 
   function pedirEliminar(eje) {
@@ -127,10 +135,16 @@ export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar }
     }
   }
 
-  function eliminar() {
-    setEjes(ejes.filter((e) => e.id !== porEliminar.id))
+  // Elimina el eje en el API (DELETE) y lo quita de la tabla
+  async function eliminar() {
+    try {
+      await eliminarEje(porEliminar.id)
+      setEjes(ejes.filter((e) => e.id !== porEliminar.id))
+      avisar("Eje temático eliminado.")
+    } catch (error) {
+      avisar(error.message, true)
+    }
     setPorEliminar(null)
-    avisar("Eje temático eliminado.")
   }
 
   function abrirNuevo() {
@@ -181,7 +195,7 @@ export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar }
                   <th>Descripción</th>
                   <th>Responsable</th>
                   <th className="cfg-der">Trabajos</th>
-                  <th className="cfg-der cfg-acciones">Acciones</th>
+                  <th className="cfg-der cfg-col-acciones">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -191,7 +205,7 @@ export default function PestanaEjes({ activa, onCambiar, ejes, setEjes, avisar }
                     <td className="cfg-suave cfg-tabla-desc">{eje.descripcion}</td>
                     <td className="cfg-suave">{eje.responsable}</td>
                     <td className="cfg-der cfg-fuerte">{eje.trabajos}</td>
-                    <td className="cfg-der cfg-acciones">
+                    <td className="cfg-der cfg-col-acciones">
                       <button type="button" className="cfg-enlace" onClick={() => setModal(eje)}>
                         Editar
                       </button>
