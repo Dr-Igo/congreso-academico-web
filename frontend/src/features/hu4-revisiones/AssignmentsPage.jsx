@@ -1,92 +1,42 @@
 // HU-4 Asignación de revisiones (Comité organizador)
+// Los datos vienen del API (no hay datos estáticos): se cargan con useEffect
+// y se guardan en el estado del componente padre.
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ConsolidadoTrabajo } from "./ConsolidadoTrabajo";
+import {
+  obtenerEdicion,
+  listarRevisores,
+  listarTrabajosParaAsignar,
+  listarRevisiones,
+  asignarRevisores,
+  reasignarRevision,
+  retirarRevision,
+  adaptarRevisor,
+  adaptarTrabajo,
+  adaptarRevision,
+} from "./revisionesApi.js";
 import "./AssignmentsPage.css";
 
-/*
-   1. DATOS DE EJEMPLO (todo el estado vive en el front)
-  */
+/* ====================================================================
+   1. CONSTANTES (los datos de verdad vienen del API, no van aquí)
+   ==================================================================== */
 
-const HOY = "2026-10-12"; // fecha de referencia fija para calcular los días de retraso
-const CIERRE_ETAPA = "2026-10-20";
-const FECHA_CIERRE_RECEPCION = "2026-09-30";
-const BORRADORES_FUERA_DE_PROCESO = 2;
+// Fecha de hoy (AAAA-MM-DD) para calcular los días de retraso.
+const HOY = (() => {
+  const d = new Date();
+  const dos = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+})();
+
 const MINIMO_REVISORES = 2;
 const MAXIMO_REVISORES = 3;
 const POR_PAGINA = 8;
 const MAX_VISIBLES = 4; // revisores que muestra el modal de asignación
 
-const EJES = [
-  "Ingeniería de software",
-  "IA y datos",
-  "Sostenibilidad y ciudad",
-  "Salud y sociedad",
-  "Economía y mercados",
-  "Innovación y emprendimiento",
-];
-const TIPOS = ["Artículo completo", "Resumen extendido", "Caso de estudio", "Póster"];
+// Estados posibles de un trabajo (para el filtro).
 const ESTADOS = ["Enviado", "En revisión", "Aceptado", "Rechazado"];
-
-const REVISORES = [
-  { id: "R1", nombre: "Mg. Luis Ramírez Cárdenas", genero: "M", institucion: "Universidad de Lima", lineas: ["Ingeniería de software", "IA y datos"] },
-  { id: "R2", nombre: "Mg. Carmen Effio Vargas", genero: "F", institucion: "Universidad de Lima", lineas: ["Ingeniería de software", "Sostenibilidad y ciudad"] },
-  { id: "R3", nombre: "Ing. Jorge Palomino Ávila", genero: "M", institucion: "Universidad de Lima", lineas: ["Innovación y emprendimiento", "Ingeniería de software"] },
-  { id: "R4", nombre: "Dra. Milagros Yupanqui Ríos", genero: "F", institucion: "Universidad de Lima", lineas: ["Salud y sociedad"] },
-  { id: "R5", nombre: "Dr. Óscar Nakamura Trigoso", genero: "M", institucion: "Pontificia Universidad Católica", lineas: ["IA y datos", "Economía y mercados"] },
-  { id: "R6", nombre: "Mg. Renzo Bustamante Loayza", genero: "M", institucion: "Universidad del Pacífico", lineas: ["Economía y mercados"] },
-  { id: "R7", nombre: "Mg. Patricia Zegarra Coronado", genero: "F", institucion: "Universidad de Lima", lineas: ["Innovación y emprendimiento", "Salud y sociedad"] },
-  { id: "R8", nombre: "Dr. Álvaro Ccahuana Pinto", genero: "M", institucion: "Universidad Nacional de Ingeniería", lineas: ["Sostenibilidad y ciudad"] },
-  { id: "R9", nombre: "Dra. Lucía Paredes Vidal", genero: "F", institucion: "Universidad Peruana de Ciencias Aplicadas", lineas: ["Ingeniería de software", "Innovación y emprendimiento"] },
-];
-
-// coautoresIds: coautores que además son revisores → conflicto bloqueante.
-// institucionAutor: institución del autor de correspondencia → conflicto con advertencia.
-const TRABAJOS_INICIALES = [
-  { id: "T031", codigo: "TRB-2026-031", titulo: "Refactorización guiada por métricas de deuda técnica", eje: "Ingeniería de software", tipo: "Artículo completo", estado: "Enviado", autor: "Diego Quispe Mendoza", institucionAutor: "Universidad Nacional Mayor de San Marcos", coautoresIds: [] },
-  { id: "T035", codigo: "TRB-2026-035", titulo: "Pruebas automatizadas en proyectos universitarios de software", eje: "Ingeniería de software", tipo: "Resumen extendido", estado: "Enviado", autor: "Camila Huamán Rojas", institucionAutor: "Universidad Peruana de Ciencias Aplicadas", coautoresIds: ["R2"] },
-  { id: "T040", codigo: "TRB-2026-040", titulo: "Arquitectura de microservicios para un sistema de matrícula", eje: "Ingeniería de software", tipo: "Caso de estudio", estado: "Enviado", autor: "Renato Salas Vega", institucionAutor: "Universidad Nacional de Ingeniería", coautoresIds: ["R3"] },
-  { id: "T042", codigo: "TRB-2026-042", titulo: "Predicción de deserción universitaria mediante aprendizaje supervisado", eje: "IA y datos", tipo: "Artículo completo", estado: "En revisión", autor: "Valeria Cárdenas León", institucionAutor: "Universidad Nacional de Ingeniería", coautoresIds: ["R4"] },
-  { id: "T045", codigo: "TRB-2026-045", titulo: "Detección de fraude en pagos móviles con modelos de árboles", eje: "Economía y mercados", tipo: "Artículo completo", estado: "En revisión", autor: "Andrés Roca Linares", institucionAutor: "Pontificia Universidad Católica", coautoresIds: [] },
-  { id: "T047", codigo: "TRB-2026-047", titulo: "Optimización de rutas de transporte público con datos abiertos", eje: "Sostenibilidad y ciudad", tipo: "Artículo completo", estado: "En revisión", autor: "Fiorella Medina Arce", institucionAutor: "Universidad de Lima", coautoresIds: [] },
-  { id: "T049", codigo: "TRB-2026-049", titulo: "Chatbots de tutoría para cursos introductorios de programación", eje: "IA y datos", tipo: "Resumen extendido", estado: "En revisión", autor: "Sebastián Tello Huerta", institucionAutor: "Universidad del Pacífico", coautoresIds: [] },
-  { id: "T051", codigo: "TRB-2026-051", titulo: "Evaluación del uso de agua reciclada en riego de áreas verdes del campus", eje: "Sostenibilidad y ciudad", tipo: "Resumen extendido", estado: "Aceptado", autor: "Daniela Ochoa Prado", institucionAutor: "Universidad Nacional de Ingeniería", coautoresIds: [] },
-  { id: "T053", codigo: "TRB-2026-053", titulo: "Bienestar emocional y rendimiento académico en primeros ciclos", eje: "Salud y sociedad", tipo: "Póster", estado: "En revisión", autor: "Mariana Lazo Cueva", institucionAutor: "Universidad Peruana de Ciencias Aplicadas", coautoresIds: [] },
-  { id: "T055", codigo: "TRB-2026-055", titulo: "Modelo de negocio para emprendimientos de base tecnológica universitarios", eje: "Innovación y emprendimiento", tipo: "Caso de estudio", estado: "En revisión", autor: "Joaquín Bazán Ruiz", institucionAutor: "Pontificia Universidad Católica", coautoresIds: [] },
-  { id: "T057", codigo: "TRB-2026-057", titulo: "Tablero de indicadores para la gestión de residuos sólidos en Surco", eje: "Sostenibilidad y ciudad", tipo: "Caso de estudio", estado: "Rechazado", autor: "Gianella Paz Salinas", institucionAutor: "Universidad de Lima", coautoresIds: [] },
-  { id: "T059", codigo: "TRB-2026-059", titulo: "Adopción de billeteras digitales entre estudiantes universitarios", eje: "Economía y mercados", tipo: "Artículo completo", estado: "En revisión", autor: "Lucero Vilca Ortega", institucionAutor: "Universidad San Ignacio de Loyola", coautoresIds: [] },
-];
-
-// 26 revisiones: 19 entregadas, 4 pendientes en plazo y 3 vencidas (respecto a HOY).
-const REVISIONES_INICIALES = [
-  { id: "RV-1", trabajoId: "T042", revisorId: "R1", estado: "entregada", fechaLimite: "2026-10-09" },
-  { id: "RV-2", trabajoId: "T042", revisorId: "R2", estado: "entregada", fechaLimite: "2026-10-10" },
-  { id: "RV-3", trabajoId: "T042", revisorId: "R5", estado: "pendiente", fechaLimite: "2026-10-15" },
-  { id: "RV-4", trabajoId: "T045", revisorId: "R3", estado: "pendiente", fechaLimite: "2026-10-08" },
-  { id: "RV-5", trabajoId: "T045", revisorId: "R4", estado: "entregada", fechaLimite: "2026-10-09" },
-  { id: "RV-6", trabajoId: "T045", revisorId: "R6", estado: "entregada", fechaLimite: "2026-10-09" },
-  { id: "RV-7", trabajoId: "T047", revisorId: "R2", estado: "entregada", fechaLimite: "2026-10-08" },
-  { id: "RV-8", trabajoId: "T047", revisorId: "R6", estado: "entregada", fechaLimite: "2026-10-09" },
-  { id: "RV-9", trabajoId: "T047", revisorId: "R7", estado: "entregada", fechaLimite: "2026-10-10" },
-  { id: "RV-10", trabajoId: "T049", revisorId: "R2", estado: "pendiente", fechaLimite: "2026-10-18" },
-  { id: "RV-11", trabajoId: "T049", revisorId: "R1", estado: "entregada", fechaLimite: "2026-10-10" },
-  { id: "RV-12", trabajoId: "T049", revisorId: "R7", estado: "entregada", fechaLimite: "2026-10-11" },
-  { id: "RV-13", trabajoId: "T051", revisorId: "R1", estado: "entregada", fechaLimite: "2026-10-05" },
-  { id: "RV-14", trabajoId: "T051", revisorId: "R2", estado: "entregada", fechaLimite: "2026-10-06" },
-  { id: "RV-15", trabajoId: "T051", revisorId: "R4", estado: "entregada", fechaLimite: "2026-10-06" },
-  { id: "RV-16", trabajoId: "T053", revisorId: "R7", estado: "pendiente", fechaLimite: "2026-10-09" },
-  { id: "RV-17", trabajoId: "T053", revisorId: "R1", estado: "pendiente", fechaLimite: "2026-10-09" },
-  { id: "RV-18", trabajoId: "T055", revisorId: "R6", estado: "pendiente", fechaLimite: "2026-10-20" },
-  { id: "RV-19", trabajoId: "T055", revisorId: "R3", estado: "entregada", fechaLimite: "2026-10-11" },
-  { id: "RV-20", trabajoId: "T055", revisorId: "R8", estado: "entregada", fechaLimite: "2026-10-11" },
-  { id: "RV-21", trabajoId: "T057", revisorId: "R3", estado: "entregada", fechaLimite: "2026-10-04" },
-  { id: "RV-22", trabajoId: "T057", revisorId: "R6", estado: "entregada", fechaLimite: "2026-10-05" },
-  { id: "RV-23", trabajoId: "T057", revisorId: "R5", estado: "entregada", fechaLimite: "2026-10-05" },
-  { id: "RV-24", trabajoId: "T059", revisorId: "R8", estado: "pendiente", fechaLimite: "2026-10-20" },
-  { id: "RV-25", trabajoId: "T059", revisorId: "R4", estado: "entregada", fechaLimite: "2026-10-10" },
-  { id: "RV-26", trabajoId: "T059", revisorId: "R5", estado: "entregada", fechaLimite: "2026-10-11" },
-];
 
 /* ====================================================================
    2. FUNCIONES AUXILIARES
@@ -147,16 +97,6 @@ function ordenarPorFecha(lista) {
   return resultado;
 }
 
-function siguienteNumeroDeRevision(revisiones) {
-  let maximo = 0;
-  revisiones.forEach((revision) => {
-    const numero = Number(revision.id.split("-")[1]);
-    if (numero > maximo) {
-      maximo = numero;
-    }
-  });
-  return maximo + 1;
-}
 
 function claseInsignia(estado) {
   if (estado === "Enviado") return "insignia insignia-enviado";
@@ -212,59 +152,95 @@ export default function AssignmentsPage() {
   const vista = ["trabajos", "revisores", "seguimiento"].includes(seccionSolicitada)
     ? seccionSolicitada
     : "trabajos";
-  const [trabajos, setTrabajos] = useState(TRABAJOS_INICIALES);
-  const [revisiones, setRevisiones] = useState(REVISIONES_INICIALES);
-  const [simularVacio, setSimularVacio] = useState(false);
+
+  // Todos los datos vienen del API y se guardan aquí (el estado se levanta al padre).
+  const [trabajos, setTrabajos] = useState([]);
+  const [revisiones, setRevisiones] = useState([]);
+  const [revisores, setRevisores] = useState([]);
+  const [ejes, setEjes] = useState([]);
+  const [tipos, setTipos] = useState([]);
+  const [cierreEtapa, setCierreEtapa] = useState("");
+  const [cierreRecepcion, setCierreRecepcion] = useState("");
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState("");
   const [aviso, setAviso] = useState("");
 
   function mostrarAviso(mensaje) {
     setAviso(mensaje);
   }
 
-  // Asigna los revisores elegidos a cada trabajo seleccionado
-  function guardarAsignacion(trabajoIds, revisorIds, fechaLimite) {
-    const nuevas = [];
-    let numero = siguienteNumeroDeRevision(revisiones);
-    trabajoIds.forEach((trabajoId) => {
-      revisorIds.forEach((revisorId) => {
-        nuevas.push({ id: `RV-${numero}`, trabajoId, revisorId, estado: "pendiente", fechaLimite });
-        numero++;
+  // Trae del API los revisores, trabajos, revisiones y la edición (ejes y tipos).
+  async function cargarDatos() {
+    setCargando(true);
+    setErrorCarga("");
+    try {
+      const [edicion, revisoresApi, trabajosApi, revisionesApi] = await Promise.all([
+        obtenerEdicion(),
+        listarRevisores(),
+        listarTrabajosParaAsignar(),
+        listarRevisiones(),
+      ]);
+      const ejePorId = {};
+      (edicion.ejes || []).forEach((e) => {
+        ejePorId[e.id] = e.nombre;
       });
-    });
-    setRevisiones([...revisiones, ...nuevas]);
-    setTrabajos(
-      trabajos.map((trabajo) =>
-        trabajoIds.includes(trabajo.id) && trabajo.estado === "Enviado"
-          ? { ...trabajo, estado: "En revisión" }
-          : trabajo
-      )
-    );
-    mostrarAviso(
-      `Revisores asignados y notificados: ${plural(revisorIds.length, "revisor", "revisores")} en ${plural(trabajoIds.length, "trabajo", "trabajos")}. Fecha límite: ${formatearFecha(fechaLimite)}.`
-    );
+      const revisoresAdaptados = revisoresApi.map((r) => adaptarRevisor(r, ejePorId));
+      setRevisores(revisoresAdaptados);
+      setEjes((edicion.ejes || []).map((e) => e.nombre));
+      setTipos((edicion.tipos || []).map((t) => t.nombre));
+      setCierreEtapa(edicion.revisionFecha || HOY);
+      setCierreRecepcion(edicion.recepcionFecha || HOY);
+      setTrabajos(trabajosApi.map((t) => adaptarTrabajo(t, revisoresAdaptados)));
+      setRevisiones(revisionesApi.map(adaptarRevision));
+    } catch (error) {
+      setErrorCarga(error.message || "No se pudieron cargar los datos.");
+    } finally {
+      setCargando(false);
+    }
   }
 
-  // Reasigna una revisión a otro revisor o retira al revisor actual
-  function guardarReasignacion(revisionId, accion, nuevoRevisorId, fechaLimite) {
-    const revision = buscarPorId(revisiones, revisionId);
-    const trabajo = buscarPorId(trabajos, revision.trabajoId);
-    const anterior = buscarPorId(REVISORES, revision.revisorId);
+  // Carga los datos una sola vez, al abrir la pantalla.
+  useEffect(() => {
+    cargarDatos();
+  }, []);
 
-    if (accion === "reasignar") {
-      const nuevo = buscarPorId(REVISORES, nuevoRevisorId);
-      setRevisiones(
-        revisiones.map((r) =>
-          r.id === revisionId ? { ...r, revisorId: nuevoRevisorId, fechaLimite, estado: "pendiente" } : r
-        )
-      );
-      mostrarAviso(`${trabajo.codigo}: revisión reasignada de ${anterior.nombre} a ${nuevo.nombre}.`);
-    } else {
-      const restantes = revisiones.filter((r) => r.id !== revisionId);
-      setRevisiones(restantes);
-      if (trabajo.estado === "En revisión" && revisionesDe(restantes, trabajo.id).length === 0) {
-        setTrabajos(trabajos.map((t) => (t.id === trabajo.id ? { ...t, estado: "Enviado" } : t)));
+  // Asigna los revisores elegidos a cada trabajo seleccionado (uno por uno en el API).
+  async function guardarAsignacion(trabajoIds, revisorIds, fechaLimite, permitirInstitucion) {
+    try {
+      for (const trabajoId of trabajoIds) {
+        await asignarRevisores({ trabajoId, revisorIds, fechaLimite, permitirInstitucion });
       }
-      mostrarAviso(`${trabajo.codigo}: se retiró a ${anterior.nombre}. El motivo quedó registrado.`);
+      await cargarDatos();
+      mostrarAviso(
+        `Revisores asignados y notificados: ${plural(revisorIds.length, "revisor", "revisores")} en ${plural(trabajoIds.length, "trabajo", "trabajos")}. Fecha límite: ${formatearFecha(fechaLimite)}.`
+      );
+    } catch (error) {
+      mostrarAviso(error.message || "No se pudo asignar.");
+    }
+  }
+
+  // Reasigna una revisión a otro revisor o retira al revisor actual.
+  async function guardarReasignacion(revisionId, accion, nuevoRevisorId, fechaLimite, motivo) {
+    const revision = buscarPorId(revisiones, revisionId);
+    const trabajo = revision ? buscarPorId(trabajos, revision.trabajoId) : null;
+    const anterior = revision ? buscarPorId(revisores, revision.revisorId) : null;
+    try {
+      if (accion === "reasignar") {
+        await reasignarRevision(revisionId, { nuevoRevisorId: Number(nuevoRevisorId), fechaLimite, motivo });
+        const nuevo = buscarPorId(revisores, Number(nuevoRevisorId));
+        await cargarDatos();
+        mostrarAviso(
+          `${trabajo ? trabajo.codigo + ": " : ""}revisión reasignada${anterior ? " de " + anterior.nombre : ""}${nuevo ? " a " + nuevo.nombre : ""}.`
+        );
+      } else {
+        await retirarRevision(revisionId, { motivo });
+        await cargarDatos();
+        mostrarAviso(
+          `${trabajo ? trabajo.codigo + ": " : ""}se retiró${anterior ? " a " + anterior.nombre : ""}. El motivo quedó registrado.`
+        );
+      }
+    } catch (error) {
+      mostrarAviso(error.message || "No se pudo completar la acción.");
     }
   }
 
@@ -272,35 +248,40 @@ export default function AssignmentsPage() {
     <div className="pagina">
       <main className="principal">
         <div className="contenedor">
-          {vista === "trabajos" && (
-            <VistaTrabajos
-              trabajos={simularVacio ? [] : trabajos}
-              revisiones={revisiones}
-              onGuardarAsignacion={guardarAsignacion}
-            />
+          {cargando && <p className="demo">Cargando información…</p>}
+          {!cargando && errorCarga !== "" && (
+            <div className="aviso" role="alert">
+              <p>{errorCarga}</p>
+            </div>
           )}
-          {vista === "revisores" && <VistaRevisores revisiones={revisiones} />}
-          {vista === "seguimiento" && (
-            <VistaSeguimiento
-              trabajos={trabajos}
-              revisiones={revisiones}
-              onGuardarReasignacion={guardarReasignacion}
-              onAviso={mostrarAviso}
-            />
-          )}
-
-          {vista === "trabajos" && (
-            <p className="demo">
-              <label htmlFor="simular-vacio">
-                <input
-                  id="simular-vacio"
-                  type="checkbox"
-                  checked={simularVacio}
-                  onChange={(e) => setSimularVacio(e.target.checked)}
-                />{" "}
-                Demo: simular estado vacío (sin trabajos enviados)
-              </label>
-            </p>
+          {!cargando && errorCarga === "" && (
+            <>
+              {vista === "trabajos" && (
+                <VistaTrabajos
+                  trabajos={trabajos}
+                  revisiones={revisiones}
+                  onGuardarAsignacion={guardarAsignacion}
+                  REVISORES={revisores}
+                  EJES={ejes}
+                  TIPOS={tipos}
+                  CIERRE_ETAPA={cierreEtapa}
+                  FECHA_CIERRE_RECEPCION={cierreRecepcion}
+                />
+              )}
+              {vista === "revisores" && (
+                <VistaRevisores revisiones={revisiones} REVISORES={revisores} EJES={ejes} />
+              )}
+              {vista === "seguimiento" && (
+                <VistaSeguimiento
+                  trabajos={trabajos}
+                  revisiones={revisiones}
+                  onGuardarReasignacion={guardarReasignacion}
+                  onAviso={mostrarAviso}
+                  REVISORES={revisores}
+                  CIERRE_ETAPA={cierreEtapa}
+                />
+              )}
+            </>
           )}
         </div>
       </main>
@@ -383,7 +364,7 @@ function Modal({ titulo, subtitulo, pequeno, onCerrar, pie, children }) {
    6. VISTA 4.1 · TRABAJOS RECIBIDOS
    ==================================================================== */
 
-function VistaTrabajos({ trabajos, revisiones, onGuardarAsignacion }) {
+function VistaTrabajos({ trabajos, revisiones, onGuardarAsignacion, REVISORES, EJES, TIPOS, CIERRE_ETAPA, FECHA_CIERRE_RECEPCION }) {
   const [eje, setEje] = useState("");
   const [estado, setEstado] = useState("");
   const [tipo, setTipo] = useState("");
@@ -453,8 +434,8 @@ function VistaTrabajos({ trabajos, revisiones, onGuardarAsignacion }) {
     setTrabajosAAsignar(trabajos.filter((t) => seleccionados.includes(t.id)));
   }
 
-  function confirmarAsignacion(trabajoIds, revisorIds, fechaLimite) {
-    onGuardarAsignacion(trabajoIds, revisorIds, fechaLimite);
+  function confirmarAsignacion(trabajoIds, revisorIds, fechaLimite, permitirInstitucion) {
+    onGuardarAsignacion(trabajoIds, revisorIds, fechaLimite, permitirInstitucion);
     setSeleccionados([]);
     setTrabajosAAsignar([]);
   }
@@ -463,7 +444,7 @@ function VistaTrabajos({ trabajos, revisiones, onGuardarAsignacion }) {
   const hayTrabajos = trabajos.length > 0;
 
   const subtitulo = hayTrabajos
-    ? `${trabajos.length + BORRADORES_FUERA_DE_PROCESO} trabajos · ${trabajos.length} enviados · ${plural(BORRADORES_FUERA_DE_PROCESO, "borrador", "borradores")} fuera de proceso`
+    ? `${plural(trabajos.length, "trabajo", "trabajos")} en proceso de revisión`
     : "Sin trabajos enviados por el momento";
 
   if (trabajoConsolidado !== null) {
@@ -721,6 +702,8 @@ function VistaTrabajos({ trabajos, revisiones, onGuardarAsignacion }) {
           revisiones={revisiones}
           onCancelar={() => setTrabajosAAsignar([])}
           onConfirmar={confirmarAsignacion}
+          REVISORES={REVISORES}
+          CIERRE_ETAPA={CIERRE_ETAPA}
         />
       )}
     </>
@@ -736,7 +719,7 @@ function VistaTrabajos({ trabajos, revisiones, onGuardarAsignacion }) {
     - Mínimo 2 y máximo 3 revisores por trabajo.
    ==================================================================== */
 
-function ModalAsignar({ trabajos, revisiones, onCancelar, onConfirmar }) {
+function ModalAsignar({ trabajos, revisiones, onCancelar, onConfirmar, REVISORES, CIERRE_ETAPA }) {
   const [busqueda, setBusqueda] = useState("");
   const [elegidos, setElegidos] = useState([]);
   const [permitirInstitucion, setPermitirInstitucion] = useState(false);
@@ -883,7 +866,7 @@ function ModalAsignar({ trabajos, revisiones, onCancelar, onConfirmar }) {
           type="button"
           className="boton boton-primario"
           disabled={!puedeAsignar}
-          onClick={() => onConfirmar(trabajos.map((t) => t.id), elegidos, fechaLimite)}
+          onClick={() => onConfirmar(trabajos.map((t) => t.id), elegidos, fechaLimite, permitirInstitucion)}
         >
           Asignar y notificar
         </button>
@@ -1038,7 +1021,7 @@ function CeldaConflicto({ candidato, enLote }) {
    8. VISTA 4.3 · LISTADO DE REVISORES
    ==================================================================== */
 
-function VistaRevisores({ revisiones }) {
+function VistaRevisores({ revisiones, REVISORES, EJES }) {
   const [linea, setLinea] = useState("");
   const [institucion, setInstitucion] = useState("");
   const [soloVencidas, setSoloVencidas] = useState(false);
@@ -1173,7 +1156,7 @@ function VistaRevisores({ revisiones }) {
    9. VISTA 4.4 · SEGUIMIENTO DE REVISIONES
    ==================================================================== */
 
-function VistaSeguimiento({ trabajos, revisiones, onGuardarReasignacion, onAviso }) {
+function VistaSeguimiento({ trabajos, revisiones, onGuardarReasignacion, onAviso, REVISORES, CIERRE_ETAPA }) {
   const [soloVencidas, setSoloVencidas] = useState(false);
   const [recordadas, setRecordadas] = useState([]); // ids de revisiones con recordatorio enviado
   const [revisionAReasignar, setRevisionAReasignar] = useState(null);
@@ -1208,8 +1191,8 @@ function VistaSeguimiento({ trabajos, revisiones, onGuardarReasignacion, onAviso
     );
   }
 
-  function confirmarReasignacion(revisionId, accion, nuevoRevisorId, fechaLimite) {
-    onGuardarReasignacion(revisionId, accion, nuevoRevisorId, fechaLimite);
+  function confirmarReasignacion(revisionId, accion, nuevoRevisorId, fechaLimite, motivo) {
+    onGuardarReasignacion(revisionId, accion, nuevoRevisorId, fechaLimite, motivo);
     setRevisionAReasignar(null);
   }
 
@@ -1330,6 +1313,8 @@ function VistaSeguimiento({ trabajos, revisiones, onGuardarReasignacion, onAviso
           revisiones={revisiones}
           onCancelar={() => setRevisionAReasignar(null)}
           onConfirmar={confirmarReasignacion}
+          REVISORES={REVISORES}
+          CIERRE_ETAPA={CIERRE_ETAPA}
         />
       )}
     </>
@@ -1340,7 +1325,7 @@ function VistaSeguimiento({ trabajos, revisiones, onGuardarReasignacion, onAviso
    10. MODAL · REASIGNAR O RETIRAR REVISOR (motivo obligatorio)
    ==================================================================== */
 
-function ModalReasignar({ revision, trabajo, revisiones, onCancelar, onConfirmar }) {
+function ModalReasignar({ revision, trabajo, revisiones, onCancelar, onConfirmar, REVISORES, CIERRE_ETAPA }) {
   const [accion, setAccion] = useState("reasignar"); // "reasignar" | "retirar"
   const [nuevoRevisorId, setNuevoRevisorId] = useState("");
   const [fechaLimite, setFechaLimite] = useState(CIERRE_ETAPA);
@@ -1377,7 +1362,7 @@ function ModalReasignar({ revision, trabajo, revisiones, onCancelar, onConfirmar
           type="button"
           className={accion === "retirar" ? "boton boton-peligro" : "boton boton-primario"}
           disabled={!valido}
-          onClick={() => onConfirmar(revision.id, accion, nuevoRevisorId, fechaLimite)}
+          onClick={() => onConfirmar(revision.id, accion, nuevoRevisorId, fechaLimite, motivo)}
         >
           {accion === "reasignar" ? "Reasignar y notificar" : "Retirar revisor"}
         </button>
