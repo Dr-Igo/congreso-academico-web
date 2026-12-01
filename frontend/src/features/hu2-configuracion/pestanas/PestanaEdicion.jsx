@@ -15,7 +15,7 @@ function Fila({ nombre, valor, color = "" }) {
 
 export default function PestanaEdicion({
   activa, onCambiar, edicion, setEdicion, ejes, tipos, fechas, criterios,
-  estado, setEstado, avisar, edicionId,
+  estado, setEstado, avisar, edicionId, actividad, recargarActividad,
 }) {
   const [modalEstado, setModalEstado] = useState(false)
 
@@ -27,7 +27,7 @@ export default function PestanaEdicion({
 
   const totalPesos = sumarPesos(criterios)
   const fechasOk = !validarFechas(fechas).hayErrores
-  const trabajosRecibidos = ejes.reduce((suma, e) => suma + e.trabajos, 0)
+  const trabajosRecibidos = actividad.trabajosRecibidos
   const abierta = estado === "abierta"
 
   function cambiar(campo, valor) {
@@ -52,6 +52,7 @@ export default function PestanaEdicion({
     try {
       const guardada = await cerrarRecepcion(edicionId)
       setEstado(guardada.estado)
+      recargarActividad()
       setModalEstado(false)
       avisar("La recepción de trabajos se cerró. La edición está en revisión.")
     } catch (error) {
@@ -191,17 +192,15 @@ export default function PestanaEdicion({
           <div className="cfg-tarjeta ed-caja">
             <p className="cfg-caja-titulo">Actividad</p>
             <Fila nombre="Trabajos recibidos" valor={trabajosRecibidos} />
-            {/* PENDIENTE: este número debe venir del API cuando la HU-1 guarde los revisores */}
-            <Fila nombre="Revisores registrados" valor="9" />
+            <Fila nombre="Revisores registrados" valor={actividad.revisores} />
           </div>
         </div>
       </div>
 
       {modalEstado && (
         <ModalCambioEstado
-          // PENDIENTE: los borradores deben venir del API cuando la HU-3 guarde los trabajos
-          borradores={2}
-          enviados={trabajosRecibidos}
+          borradores={actividad.borradores}
+          enviados={actividad.enviados}
           onCancelar={() => setModalEstado(false)}
           onConfirmar={confirmarCierre}
         />
