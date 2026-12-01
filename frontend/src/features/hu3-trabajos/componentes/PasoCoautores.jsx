@@ -1,8 +1,16 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, Plus, Trash2, Users } from 'lucide-react'
-import { TIPOS_TRABAJO } from '../datos'
+
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Plus,
+  Trash2,
+  Users,
+} from 'lucide-react'
 
 function PasoCoautores({
   form,
+  edicion,
   coauthors,
   correspondingEmail,
   newAuthor,
@@ -14,8 +22,15 @@ function PasoCoautores({
   onBack,
   onContinue,
 }) {
-  const maximumCoauthors = TIPOS_TRABAJO[form.type].coauthors
+  // Obtener el tipo de trabajo configurado en HU-2.
+  const tipoActual = edicion?.tipos?.find(
+    (tipo) => tipo.nombre === form.type
+  )
+
+  const maximumCoauthors = tipoActual?.maxCoautores ?? 0
   const totalAuthors = coauthors.length
+  const limiteAlcanzado =
+    !tipoActual || totalAuthors - 1 >= maximumCoauthors
 
   return (
     <div className="hu3-formulario-layout">
@@ -56,13 +71,13 @@ function PasoCoautores({
                   type="radio"
                   name="corresponding"
                   checked={author.email === correspondingEmail}
-                  onChange={() => onCorrespondingChange(author.email)}
+                  onChange={() =>
+                    onCorrespondingChange(author.email)
+                  }
                 />
                 <span>
                   {author.email === correspondingEmail
-                    ? index === 0
-                      ? 'Autora de correspondencia'
-                      : 'Autor de correspondencia'
+                    ? 'Autor de correspondencia'
                     : 'Marcar'}
                 </span>
               </label>
@@ -71,13 +86,17 @@ function PasoCoautores({
                 <button
                   className="hu3-accion-icono hu3-accion-icono--peligro"
                   title="Quitar coautor"
-                  onClick={() => onRemoveCoauthor(author.email)}
+                  onClick={() =>
+                    onRemoveCoauthor(author.email)
+                  }
                   type="button"
                 >
                   <Trash2 size={15} />
                 </button>
               ) : (
-                <span className="hu3-autora-principal">Usted</span>
+                <span className="hu3-autora-principal">
+                  Usted
+                </span>
               )}
             </div>
           ))}
@@ -88,40 +107,66 @@ function PasoCoautores({
 
           <div className="hu3-agregar-autor__campos">
             <div className="hu3-campo">
-              <label htmlFor="author-name">Nombre completo</label>
+              <label htmlFor="author-name">
+                Nombre completo
+              </label>
               <input
                 id="author-name"
                 value={newAuthor.name}
-                onChange={(event) => onNewAuthorChange('name', event.target.value)}
+                onChange={(event) =>
+                  onNewAuthorChange('name', event.target.value)
+                }
                 placeholder="Nombre y apellidos"
-                disabled={totalAuthors - 1 >= maximumCoauthors}
+                disabled={limiteAlcanzado}
               />
-              {errors.name && <small className="hu3-error-texto">{errors.name}</small>}
+              {errors.name && (
+                <small className="hu3-error-texto">
+                  {errors.name}
+                </small>
+              )}
             </div>
 
             <div className="hu3-campo">
-              <label htmlFor="author-email">Correo</label>
+              <label htmlFor="author-email">
+                Correo
+              </label>
               <input
                 id="author-email"
+                type="email"
                 value={newAuthor.email}
-                onChange={(event) => onNewAuthorChange('email', event.target.value)}
+                onChange={(event) =>
+                  onNewAuthorChange('email', event.target.value)
+                }
                 placeholder="nombre@universidad.edu.pe"
-                disabled={totalAuthors - 1 >= maximumCoauthors}
+                disabled={limiteAlcanzado}
               />
-              {errors.email && <small className="hu3-error-texto">{errors.email}</small>}
+              {errors.email && (
+                <small className="hu3-error-texto">
+                  {errors.email}
+                </small>
+              )}
             </div>
 
             <div className="hu3-campo">
-              <label htmlFor="author-institution">Institución</label>
+              <label htmlFor="author-institution">
+                Institución
+              </label>
               <input
                 id="author-institution"
                 value={newAuthor.institution}
-                onChange={(event) => onNewAuthorChange('institution', event.target.value)}
+                onChange={(event) =>
+                  onNewAuthorChange(
+                    'institution',
+                    event.target.value
+                  )
+                }
                 placeholder="Universidad o institución"
-                disabled={totalAuthors - 1 >= maximumCoauthors}
+                disabled={limiteAlcanzado}
               />
               {errors.institution && (
-                <small className="hu3-error-texto">{errors.institution}</small>
+                <small className="hu3-error-texto">
+                  {errors.institution}
+                </small>
               )}
             </div>
 
@@ -129,34 +174,47 @@ function PasoCoautores({
               className="hu3-btn hu3-btn--secundario hu3-agregar-autor__boton"
               onClick={onAddCoauthor}
               type="button"
-              disabled={totalAuthors - 1 >= maximumCoauthors}
+              disabled={limiteAlcanzado}
             >
               <Plus size={15} />
               Agregar
             </button>
           </div>
 
-          {totalAuthors - 1 >= maximumCoauthors && (
+          {tipoActual && limiteAlcanzado && (
             <p className="hu3-texto-limite-coautores">
-              Se alcanzó el máximo de coautores permitido para este tipo de trabajo.
+              Se alcanzó el máximo de coautores permitido
+              para este tipo de trabajo.
             </p>
           )}
         </div>
 
         <div className="hu3-coautores-pie">
           <span>
-            {totalAuthors} de {maximumCoauthors + 1} autores declarados (autora principal +{' '}
-            {maximumCoauthors} coautores como máximo)
+            {totalAuthors} de {maximumCoauthors + 1} autores
+            declarados (autor principal + {maximumCoauthors}{' '}
+            coautores como máximo)
           </span>
-          <span>El orden de la lista es el orden de firma.</span>
+          <span>
+            El orden de la lista es el orden de firma.
+          </span>
         </div>
 
         <div className="hu3-formulario-acciones hu3-formulario-acciones--separadas">
-          <button className="hu3-btn hu3-btn--secundario" onClick={onBack} type="button">
+          <button
+            className="hu3-btn hu3-btn--secundario"
+            onClick={onBack}
+            type="button"
+          >
             <ArrowLeft size={16} />
             Volver a datos generales
           </button>
-          <button className="hu3-btn hu3-btn--primario" onClick={onContinue} type="button">
+
+          <button
+            className="hu3-btn hu3-btn--primario"
+            onClick={onContinue}
+            type="button"
+          >
             Continuar
             <ArrowRight size={16} />
           </button>
@@ -168,10 +226,12 @@ function PasoCoautores({
           <div className="hu3-panel-lateral__icono">
             <Users size={18} />
           </div>
+
           <h3>Autor de correspondencia</h3>
           <p>
-            Recibe las notificaciones del comité y es responsable de la comunicación oficial. Debe
-            haber exactamente uno.
+            Recibe las notificaciones del comité y es
+            responsable de la comunicación oficial.
+            Debe haber exactamente uno.
           </p>
         </div>
 
@@ -180,7 +240,10 @@ function PasoCoautores({
             <AlertTriangle size={17} />
             Conflicto de revisión
           </h3>
-          <p>Los coautores declarados no podrán ser asignados como revisores de este trabajo.</p>
+          <p>
+            Los coautores declarados no podrán ser asignados
+            como revisores de este trabajo.
+          </p>
         </div>
       </aside>
     </div>
