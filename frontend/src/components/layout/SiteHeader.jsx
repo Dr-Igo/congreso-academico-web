@@ -1,15 +1,21 @@
+import { startTransition, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { clearSession, getSession, ROLE_LABELS } from '../../lib/auth'
+import { useAuth, ROLE_LABELS } from '../../lib/auth'
 
 const linkClassName = ({ isActive }) =>
   isActive ? 'hu1-nav-link hu1-nav-link--active' : 'hu1-nav-link'
 
-function SiteHeader() {
+function SiteHeader({ edition }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const session = getSession()
+  const { session, revokeSession, clearSession, loading } = useAuth()
+  const [logoutError, setLogoutError] = useState('')
+  const [leaving, setLeaving] = useState(false)
   const role = session?.role
-  const homePath = role === 'autor' || role === 'ambos' ? '/acceso-denegado' : '/'
+  const homePath = role === 'autor' ? '/bandeja-revisor' : '/'
+  const editionStatus = edition?.estado === 'abierta' ? 'Recepción abierta'
+    : edition?.estado === 'revision' ? 'En revisión'
+      : edition?.estado || 'Sin información'
   const committeeSection = new URLSearchParams(location.search).get('seccion') || 'trabajos'
   const committeeReviewClassName = (section) =>
     location.pathname === '/gestion-revisiones' && committeeSection === section
@@ -22,12 +28,21 @@ function SiteHeader() {
     .map((part) => part[0])
     .join('')
 
-  const handleLogout = () => {
-    clearSession()
-    navigate('/', {
-      replace: true,
-      state: { successMessage: 'Sesión cerrada correctamente.' },
-    })
+  const handleLogout = async () => {
+    if (leaving) return
+    setLeaving(true)
+    setLogoutError('')
+    try {
+      await revokeSession()
+      startTransition(() => {
+        navigate('/', { replace: true, state: { successMessage: 'Sesión cerrada correctamente.' } })
+        clearSession()
+      })
+    } catch (error) {
+      setLogoutError(error.message)
+    } finally {
+      setLeaving(false)
+    }
   }
 
   return (
@@ -38,13 +53,13 @@ function SiteHeader() {
             <span className="hu1-brand-mark" aria-hidden="true">C</span>
             <span className="hu1-brand-copy">
               <strong>Congreso Académico Estudiantil</strong>
-              <small>Universidad de Lima · Edición 2026</small>
+              <small>Universidad de Lima{edition ? ` · Edición ${edition.anio}` : ''}</small>
             </span>
           </Link>
 
           <div className="hu1-edition-status">
             <span>Estado de la edición</span>
-            <strong><i aria-hidden="true" />{session ? 'En revisión' : 'Recepción abierta'}</strong>
+            <strong><i aria-hidden="true" />{editionStatus}</strong>
           </div>
         </div>
       </div>
@@ -58,9 +73,9 @@ function SiteHeader() {
 
             {!session && (
               <>
-                <a className="hu1-nav-link" href="/#bases">Bases del congreso</a>
-                <a className="hu1-nav-link" href="/#ejes">Ejes temáticos</a>
-                <a className="hu1-nav-link" href="/#programa">Programa</a>
+                <Link className="hu1-nav-link" to="/#bases">Bases del congreso</Link>
+                <Link className="hu1-nav-link" to="/#ejes">Ejes temáticos</Link>
+                <Link className="hu1-nav-link" to="/#programa">Programa</Link>
               </>
             )}
 
@@ -69,6 +84,7 @@ function SiteHeader() {
                 <NavLink className={linkClassName} to="/nuevo-trabajo">Nuevo trabajo</NavLink>
                 <NavLink className={linkClassName} end to="/mis-trabajos">Mis trabajos</NavLink>
                 <NavLink className={linkClassName} to="/mi-presentacion">Mi presentación</NavLink>
+                {role === 'ambos' && <NavLink className={linkClassName} to="/bandeja-revisor">Mi bandeja</NavLink>}
                 <NavLink className={linkClassName} to="/mi-cuenta">Mi cuenta</NavLink>
               </>
             )}
@@ -96,7 +112,7 @@ function SiteHeader() {
             )}
           </nav>
 
-          {!session ? (
+          {loading ? <span role="status">Validando sesión…</span> : !session ? (
             <div className="hu1-header-actions">
               <NavLink className="hu1-button hu1-button--outline hu1-button--small" to="/iniciar-sesion">
                 Iniciar sesión
@@ -124,13 +140,15 @@ function SiteHeader() {
                 className="hu1-logout-button"
                 onClick={handleLogout}
                 type="button"
+                disabled={leaving}
               >
-                Cerrar sesión
+                {leaving ? 'Cerrando…' : 'Cerrar sesión'}
               </button>
             </div>
           )}
         </div>
       </div>
+      {logoutError && <p className="hu1-container hu1-field-error" role="alert">{logoutError}</p>}
     </header>
   )
 }

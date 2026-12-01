@@ -1,9 +1,9 @@
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { getRoleHome, getSession, ROLE_LABELS } from '../../../lib/auth'
+import { getRoleHome, useAuth, ROLE_LABELS } from '../../../lib/auth'
 
 function RegistrationSuccessPage() {
   const location = useLocation()
-  const session = getSession()
+  const { session } = useAuth()
 
   if (!session) return <Navigate replace to="/iniciar-sesion" />
 
@@ -15,7 +15,7 @@ function RegistrationSuccessPage() {
       <div className="hu1-success-content">
         <div className="hu1-notice hu1-notice--success" role="status">
           <span aria-hidden="true">✓</span>
-          <span>Cuenta creada correctamente. Le enviamos un correo de verificación a {session.email}.</span>
+          <span>Cuenta creada correctamente con el correo {session.email}.</span>
         </div>
 
         <div className="hu1-welcome-panel">
@@ -25,13 +25,13 @@ function RegistrationSuccessPage() {
           </h1>
           <p>
             {isAuthor
-              ? 'Ya puede registrar sus trabajos. La recepción cierra el 30/09/2026 a las 23:59; después de esa fecha los envíos quedan en modo lectura.'
+              ? 'Puede consultar los plazos vigentes en las bases del congreso y comenzar a preparar sus trabajos.'
               : 'Ya puede utilizar las opciones habilitadas para su perfil dentro del congreso.'}
           </p>
 
           <div className="hu1-welcome-actions">
             {isAuthor && (
-              <Link className="hu1-button hu1-button--primary" to="/mis-trabajos">
+              <Link className="hu1-button hu1-button--primary" to="/nuevo-trabajo">
                 Registrar mi primer trabajo
               </Link>
             )}

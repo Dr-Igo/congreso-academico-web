@@ -42,18 +42,16 @@ npm run dev
 
 > `npm install` solo es necesario la primera vez o cuando cambian las dependencias.
 
-## Datos para la demostración
+## Conexión a la API y cuentas
 
-| Rol | Correo | Contraseña |
-| --- | --- | --- |
-| Autor | `rosa.quispe@aloe.ulima.edu.pe` | `React2026` |
-| Revisor | `luis.ramirez@ulima.edu.pe` | `Revisar2026` |
-| Comité administrador | `comite@ulima.edu.pe` | `Comite2026` |
+La HU-1 usa la [API del congreso](https://github.com/inesmejiasalcedo/congreso-academico-api).
+En desarrollo, la URL predeterminada es `http://localhost:3000`. Para apuntar a otra API,
+copia `frontend/.env.example` como `frontend/.env` y configura `VITE_API_URL` sin
+`/api` al final. Para GitHub Pages, define esa variable con la URL HTTPS de Render
+al compilar el frontend. La compilación usa rutas con `#/` para abrir enlaces desde el correo.
 
-Cada cuenta redirige automáticamente a las pantallas correspondientes a su rol.
-
-También se puede crear una cuenta nueva desde el formulario de registro y utilizarla
-para iniciar sesión.
+Las cuentas de autor y revisor se crean en «Crear cuenta». El primer miembro del comité
+se configura en el backend y puede invitar a otros desde «Mi cuenta».
 
 ## Verificaciones
 

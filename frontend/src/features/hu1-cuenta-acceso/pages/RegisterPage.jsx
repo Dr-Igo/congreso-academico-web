@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { saveAccount, saveSession } from '../../../lib/auth'
+import { useAuth } from '../../../lib/auth'
+import { api } from '../../../lib/api'
 
 const initialForm = {
-  firstName: 'Rosa María',
-  lastName: 'Quispe Tito',
-  email: 'rosa.quispe@aloe.ulima.edu.pe',
+  firstName: '',
+  lastName: '',
+  email: '',
   institution: 'Universidad de Lima',
-  career: 'Ingeniería de Sistemas',
-  studentCode: '20211547',
-  password: 'React2026',
-  confirmPassword: 'React2026',
+  career: '',
+  studentCode: '',
+  password: '',
+  confirmPassword: '',
   role: 'autor',
   acceptedTerms: false,
 }
@@ -20,7 +21,7 @@ const institutionalEmail = /^[^\s@]+@(aloe\.)?ulima\.edu\.pe$/i
 function fieldError(name, form) {
   if (name === 'firstName' && !form.firstName.trim()) return 'Este campo es obligatorio.'
   if (name === 'lastName' && !form.lastName.trim()) return 'Este campo es obligatorio.'
-  if (name === 'email' && !institutionalEmail.test(form.email)) {
+  if (name === 'email' && !institutionalEmail.test(form.email.trim())) {
     return 'Use un correo institucional válido (@aloe.ulima.edu.pe).'
   }
   if (name === 'career' && form.role !== 'revisor' && !form.career) {
@@ -35,12 +36,15 @@ function fieldError(name, form) {
   if (name === 'confirmPassword' && form.confirmPassword !== form.password) {
     return 'Las contraseñas no coinciden.'
   }
+  if (name === 'acceptedTerms' && !form.acceptedTerms) {
+    return 'Debe aceptar las bases y el tratamiento de datos.'
+  }
   return ''
 }
 
 function validate(form) {
   const errors = {}
-  const fields = ['firstName', 'lastName', 'email', 'career', 'password', 'confirmPassword']
+  const fields = ['firstName', 'lastName', 'email', 'career', 'password', 'confirmPassword', 'acceptedTerms']
 
   fields.forEach((name) => {
     const error = fieldError(name, form)
@@ -52,13 +56,17 @@ function validate(form) {
 
 function RegisterPage() {
   const navigate = useNavigate()
+  const { startSession } = useAuth()
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState({})
   const [showPassword, setShowPassword] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
 
   const handleChange = (event) => {
     const { name, value, checked, type } = event.target
     setForm((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }))
+    setFailure('')
     setErrors((current) => {
       const next = { ...current }
       delete next[name]
@@ -79,36 +87,26 @@ function RegisterPage() {
     })
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
+    if (busy) return
+    setFailure('')
     const nextErrors = validate(form)
     setErrors(nextErrors)
 
     if (Object.keys(nextErrors).length > 0) return
 
-    const account = {
-      email: form.email.trim().toLowerCase(),
-      firstName: form.firstName.trim(),
-      lastName: form.lastName.trim(),
-      institution: form.institution,
-      career: form.role === 'revisor' ? '' : form.career,
-      studentCode: form.role === 'revisor' ? '' : form.studentCode.trim(),
-      password: form.password,
-      role: form.role,
-      interests: [],
+    setBusy(true)
+    try {
+      const data = await api('/auth/registro', { method: 'POST', body: form, auth: false })
+      startSession(data)
+      navigate('/registro-exitoso', { replace: true })
+    } catch (error) {
+      setErrors(error.fields ?? {})
+      setFailure(error.message)
+    } finally {
+      setBusy(false)
     }
-    const session = {
-      email: account.email,
-      name: `${account.firstName} ${account.lastName}`,
-      role: account.role,
-    }
-
-    saveAccount(account)
-    saveSession(session)
-    navigate('/registro-exitoso', {
-      replace: true,
-      state: { name: session.name },
-    })
   }
 
   const errorCount = Object.keys(errors).length
@@ -122,10 +120,10 @@ function RegisterPage() {
           <h1 className="hu1-page-title">Registro de participante</h1>
           <p className="hu1-page-subtitle">Los campos marcados con asterisco son obligatorios.</p>
 
-          {errorCount > 0 && (
+          {(errorCount > 0 || failure) && (
             <div className="hu1-notice hu1-notice--error" role="alert">
               <span aria-hidden="true">!</span>
-              <span>Revise {errorCount} {errorCount === 1 ? 'campo' : 'campos'} con errores antes de continuar.</span>
+              <span>{failure || `Revise ${errorCount} ${errorCount === 1 ? 'campo' : 'campos'} con errores antes de continuar.`}</span>
             </div>
           )}
 
@@ -258,6 +256,7 @@ function RegisterPage() {
                       onChange={handleChange}
                       value={form.studentCode}
                     />
+                    {errors.studentCode && <span className="hu1-field-error">{errors.studentCode}</span>}
                   </div>
                 </>
               )}
@@ -286,6 +285,7 @@ function RegisterPage() {
                   ))}
                 </div>
               </fieldset>
+              {errors.role && <span className="hu1-field-error">{errors.role}</span>}
 
               <label className="hu1-checkbox hu1-terms">
                 <input
@@ -296,10 +296,11 @@ function RegisterPage() {
                 />
                 Acepto las bases del congreso y el tratamiento de mis datos.
               </label>
+              {errors.acceptedTerms && <span className="hu1-field-error">{errors.acceptedTerms}</span>}
 
               <div className="hu1-form-actions hu1-form-actions--full">
                 <Link className="hu1-button hu1-button--outline" to="/">Cancelar</Link>
-                <button className="hu1-button hu1-button--primary" type="submit">Crear mi cuenta</button>
+                <button className="hu1-button hu1-button--primary" type="submit" disabled={busy}>{busy ? 'Creando…' : 'Crear mi cuenta'}</button>
               </div>
             </div>
           </form>

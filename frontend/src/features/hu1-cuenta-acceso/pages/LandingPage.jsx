@@ -1,31 +1,22 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
+import { useAuth } from '../../../lib/auth'
 
-const topics = [
-  ['Inteligencia artificial y datos', 'Aprendizaje automático, analítica y ciencia de datos aplicada.'],
-  ['Ingeniería de software', 'Arquitectura, calidad, pruebas y procesos de desarrollo.'],
-  ['Sostenibilidad y ciudad', 'Movilidad, gestión del agua y ciudades resilientes.'],
-  ['Innovación y emprendimiento', 'Modelos de negocio, transferencia tecnológica y startups.'],
-  ['Salud y sociedad', 'Salud pública, bienestar estudiantil y política social.'],
-  ['Economía y mercados', 'Mercados financieros, comercio y desarrollo económico.'],
-]
-
-const dates = [
-  ['Cierre de recepción de trabajos', '30/09/2026'],
-  ['Cierre de la etapa de revisión', '20/10/2026'],
-  ['Publicación de resultados', '28/10/2026'],
-  ['Días del congreso', '12/11/2026 - 13/11/2026'],
-]
-
-const criteria = [
-  ['Originalidad', '25 %'],
-  ['Rigor metodológico', '30 %'],
-  ['Claridad de la exposición', '20 %'],
-  ['Relevancia y aporte', '25 %'],
-]
+function fechaVisible(fecha, hora) {
+  if (!fecha) return 'Por confirmar'
+  return [fecha.split('-').reverse().join('/'), hora].filter(Boolean).join(' · ')
+}
 
 function LandingPage() {
   const location = useLocation()
   const successMessage = location.state?.successMessage
+  const { edition, editionError } = useOutletContext()
+  const { session } = useAuth()
+  const canSubmit = ['autor', 'ambos'].includes(session?.role)
+  const fechas = edition ? [
+    ['Cierre de recepción de trabajos', fechaVisible(edition.recepcionFecha, edition.recepcionHora)],
+    ['Cierre de la etapa de revisión', fechaVisible(edition.revisionFecha, edition.revisionHora)],
+    ['Publicación de resultados', fechaVisible(edition.publicacionFecha, edition.publicacionHora)],
+  ] : []
 
   return (
     <>
@@ -39,17 +30,17 @@ function LandingPage() {
       <section className="hu1-landing-hero" id="programa">
         <div className="hu1-container">
           <div>
-            <p className="hu1-landing-kicker">Convocatoria abierta · Lima, 12 y 13 de noviembre de 2026</p>
-            <h1>VIII Congreso Académico Estudiantil</h1>
-            <p className="hu1-landing-summary">
-              Presenta tu investigación ante el comité y la comunidad universitaria. Recibimos
-              artículos completos, resúmenes extendidos, pósteres y casos de estudio en seis
-              ejes temáticos.
+            {edition?.sede && <p className="hu1-landing-kicker">{edition.sede}</p>}
+            <h1>{edition?.nombre ?? 'Congreso Académico Estudiantil'}</h1>
+            <p className="hu1-landing-summary" role={editionError ? 'alert' : undefined}>
+              {edition?.descripcion || editionError || 'Consultando la edición vigente…'}
             </p>
           </div>
           <div className="hu1-landing-actions">
-            <Link className="hu1-button hu1-button--gold" to="/iniciar-sesion">Enviar mi trabajo</Link>
-            <a className="hu1-button hu1-button--light" href="#bases">Descargar las bases</a>
+            {(!session || canSubmit) && edition?.estado === 'abierta' && (
+              <Link className="hu1-button hu1-button--gold" to={canSubmit ? '/nuevo-trabajo' : '/iniciar-sesion'}>Enviar mi trabajo</Link>
+            )}
+            <Link className="hu1-button hu1-button--light" to="/#bases">Consultar las bases</Link>
           </div>
         </div>
       </section>
@@ -58,14 +49,14 @@ function LandingPage() {
         <div className="hu1-container">
           <div className="hu1-section-top">
             <h2>Ejes temáticos</h2>
-            <a className="hu1-text-link" href="#bases">Ver bases completas</a>
+            <Link className="hu1-text-link" to="/#bases">Ver bases completas</Link>
           </div>
 
           <div className="hu1-topic-grid">
-            {topics.map(([title, description]) => (
-              <article className="hu1-topic-card" key={title}>
-                <h3>{title}</h3>
-                <p>{description}</p>
+            {edition?.ejes.map(({ id, nombre, descripcion }) => (
+              <article className="hu1-topic-card" key={id}>
+                <h3>{nombre}</h3>
+                <p>{descripcion}</p>
               </article>
             ))}
           </div>
@@ -74,7 +65,7 @@ function LandingPage() {
             <article className="hu1-detail-block">
               <h2>Fechas límite</h2>
               <dl className="hu1-detail-list">
-                {dates.map(([label, value]) => (
+                {fechas.map(([label, value]) => (
                   <div className="hu1-detail-row" key={label}>
                     <dt>{label}</dt>
                     <dd>{value}</dd>
@@ -86,10 +77,10 @@ function LandingPage() {
             <article className="hu1-detail-block">
               <h2>Criterios de evaluación</h2>
               <dl className="hu1-detail-list">
-                {criteria.map(([label, value]) => (
-                  <div className="hu1-detail-row" key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
+                {edition?.criterios.map(({ id, nombre, peso }) => (
+                  <div className="hu1-detail-row" key={id}>
+                    <dt>{nombre}</dt>
+                    <dd>{peso} %</dd>
                   </div>
                 ))}
               </dl>
