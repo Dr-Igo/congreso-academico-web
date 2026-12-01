@@ -2,7 +2,7 @@
 // Los datos vienen del API (no hay datos estáticos): se cargan con useEffect
 // y se guardan en el estado del componente padre.
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ConsolidadoTrabajo } from "./ConsolidadoTrabajo";
 import {
@@ -170,7 +170,7 @@ export default function AssignmentsPage() {
   }
 
   // Trae del API los revisores, trabajos, revisiones y la edición (ejes y tipos).
-  async function cargarDatos() {
+  const cargarDatos = useCallback(async () => {
     setCargando(true);
     setErrorCarga("");
     try {
@@ -197,12 +197,12 @@ export default function AssignmentsPage() {
     } finally {
       setCargando(false);
     }
-  }
+  }, []);
 
   // Carga los datos una sola vez, al abrir la pantalla.
   useEffect(() => {
     cargarDatos();
-  }, []);
+  }, [cargarDatos]);
 
   // Asigna los revisores elegidos a cada trabajo seleccionado (uno por uno en el API).
   async function guardarAsignacion(trabajoIds, revisorIds, fechaLimite, permitirInstitucion) {
