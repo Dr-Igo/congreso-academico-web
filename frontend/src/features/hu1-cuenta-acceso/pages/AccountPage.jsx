@@ -1,43 +1,24 @@
 import { useState } from 'react'
-import {
-  getAccountByEmail,
-  getSession,
-  REVIEW_INTERESTS,
-  saveAccount,
-  saveSession,
-} from '../../../lib/auth'
-
-function createProfile(session) {
-  const storedAccount = getAccountByEmail(session.email)
-  const reviewerDemo = session.email === 'luis.ramirez@ulima.edu.pe'
-  const authorDemo = session.email === 'rosa.quispe@aloe.ulima.edu.pe'
-  const nameParts = session.name?.trim().split(/\s+/) ?? []
-
-  return {
-    firstName: storedAccount?.firstName || (reviewerDemo ? 'Luis Fernando' : authorDemo ? 'Rosa María' : nameParts[0] || ''),
-    lastName: storedAccount?.lastName || (reviewerDemo ? 'Ramírez Cárdenas' : authorDemo ? 'Quispe Tito' : nameParts.slice(1).join(' ') || ''),
-    email: storedAccount?.email || session.email,
-    institution: storedAccount?.institution || 'Universidad de Lima',
-    career: storedAccount?.career || 'Ingeniería de Sistemas',
-    studentCode: storedAccount?.studentCode || (authorDemo ? '20211547' : ''),
-    interests: storedAccount?.interests?.length
-      ? storedAccount.interests
-      : reviewerDemo
-        ? [REVIEW_INTERESTS[0], REVIEW_INTERESTS[1], REVIEW_INTERESTS[3]]
-        : [],
-    password: storedAccount?.password || '',
-    role: session.role,
-  }
-}
+import { Link, useOutletContext } from 'react-router-dom'
+import { useAuth } from '../../../lib/auth'
+import { api } from '../../../lib/api'
 
 function AccountPage() {
-  const session = getSession()
-  const [profile, setProfile] = useState(() => createProfile(session))
+  const { session, setSession } = useAuth()
+  const { edition, editionError } = useOutletContext()
+  const [profile, setProfile] = useState(session)
   const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' })
   const [profileMessage, setProfileMessage] = useState(null)
   const [passwordMessage, setPasswordMessage] = useState(null)
   const [errors, setErrors] = useState({})
+  const [saving, setSaving] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteMessage, setInviteMessage] = useState(null)
+  const [inviting, setInviting] = useState(false)
   const canReview = profile.role === 'revisor' || profile.role === 'ambos'
+  const interests = edition?.ejes ?? []
+  const selectedInterests = interests.filter(({ id }) => profile.interests.includes(id))
 
   const handleProfileChange = (event) => {
     const { name, value } = event.target
@@ -57,15 +38,14 @@ function AccountPage() {
     setProfileMessage(null)
   }
 
-  const saveProfile = (event) => {
+  const saveProfile = async (event) => {
     event.preventDefault()
+    if (saving || (canReview && !edition)) return
     const nextErrors = {}
 
     if (!profile.firstName.trim()) nextErrors.firstName = 'Ingrese sus nombres.'
     if (!profile.lastName.trim()) nextErrors.lastName = 'Ingrese sus apellidos.'
-    if (canReview && profile.interests.length === 0) {
-      nextErrors.interests = 'Seleccione al menos una línea de interés.'
-    }
+    if (!profile.institution.trim()) nextErrors.institution = 'Ingrese su institución.'
 
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
@@ -73,20 +53,24 @@ function AccountPage() {
       return
     }
 
-    const normalizedProfile = {
-      ...profile,
-      firstName: profile.firstName.trim(),
-      lastName: profile.lastName.trim(),
+    setSaving(true)
+    try {
+      const saved = await api('/mi-cuenta', {
+        method: 'PATCH',
+        body: {
+          firstName: profile.firstName, lastName: profile.lastName, institution: profile.institution,
+          interests: selectedInterests.map(({ id }) => id),
+        },
+      })
+      setSession(saved)
+      setProfile(saved)
+      setProfileMessage({ type: 'success', text: 'Los datos de su cuenta se guardaron correctamente.' })
+    } catch (error) {
+      setErrors(error.fields ?? {})
+      setProfileMessage({ type: 'error', text: error.message })
+    } finally {
+      setSaving(false)
     }
-    const nextSession = {
-      ...session,
-      name: `${normalizedProfile.firstName} ${normalizedProfile.lastName}`,
-    }
-
-    saveAccount(normalizedProfile)
-    saveSession(nextSession)
-    setProfile(normalizedProfile)
-    setProfileMessage({ type: 'success', text: 'Los datos de su cuenta se guardaron correctamente.' })
   }
 
   const handlePasswordChange = (event) => {
@@ -96,15 +80,12 @@ function AccountPage() {
     setPasswordMessage(null)
   }
 
-  const changePassword = (event) => {
+  const changePassword = async (event) => {
     event.preventDefault()
+    if (changing) return
     const nextErrors = {}
-    const storedPassword = getAccountByEmail(session.email)?.password
 
     if (!passwordForm.current) nextErrors.current = 'Ingrese su contraseña actual.'
-    else if (storedPassword && passwordForm.current !== storedPassword) {
-      nextErrors.current = 'La contraseña actual no es correcta.'
-    }
     if (passwordForm.next.length < 8 || !/[A-Z]/.test(passwordForm.next) || !/\d/.test(passwordForm.next)) {
       nextErrors.next = 'Use al menos 8 caracteres, una mayúscula y un número.'
     }
@@ -118,11 +99,33 @@ function AccountPage() {
       return
     }
 
-    const updatedProfile = { ...profile, password: passwordForm.next }
-    saveAccount(updatedProfile)
-    setProfile(updatedProfile)
-    setPasswordForm({ current: '', next: '', confirm: '' })
-    setPasswordMessage({ type: 'success', text: 'La contraseña se actualizó correctamente.' })
+    setChanging(true)
+    try {
+      await api('/mi-cuenta/contrasena', { method: 'PATCH', body: passwordForm })
+      setPasswordForm({ current: '', next: '', confirm: '' })
+      setPasswordMessage({ type: 'success', text: 'La contraseña se actualizó correctamente.' })
+    } catch (error) {
+      setErrors((current) => ({ ...current, ...error.fields }))
+      setPasswordMessage({ type: 'error', text: error.message })
+    } finally {
+      setChanging(false)
+    }
+  }
+
+  async function invite(event) {
+    event.preventDefault()
+    if (inviting) return
+    setInviting(true)
+    setInviteMessage(null)
+    try {
+      await api('/auth/invitaciones', { method: 'POST', body: { email: inviteEmail } })
+      setInviteEmail('')
+      setInviteMessage({ type: 'success', text: 'Invitación enviada al correo institucional.' })
+    } catch (error) {
+      setInviteMessage({ type: 'error', text: error.fields?.email ?? error.message })
+    } finally {
+      setInviting(false)
+    }
   }
 
   return (
@@ -133,8 +136,8 @@ function AccountPage() {
             <h1 className="hu1-page-title">Mi cuenta</h1>
             <p className="hu1-page-subtitle">Datos personales, líneas de interés y seguridad.</p>
           </div>
-          <button className="hu1-button hu1-button--primary" form="profile-form" type="submit">
-            Guardar cambios
+          <button className="hu1-button hu1-button--primary" form="profile-form" type="submit" disabled={saving || (canReview && !edition)}>
+            {saving ? 'Guardando…' : 'Guardar cambios'}
           </button>
         </div>
 
@@ -191,6 +194,7 @@ function AccountPage() {
                     onChange={handleProfileChange}
                     value={profile.institution}
                   />
+                  {errors.institution && <span className="hu1-field-error">{errors.institution}</span>}
                 </div>
                 <p className="hu1-account-help">Para cambiarlo, escriba al comité organizador.</p>
               </div>
@@ -202,24 +206,27 @@ function AccountPage() {
                   <div>
                     <h2>Líneas de interés como revisor</h2>
                   </div>
-                  <span>{profile.interests.length} de {REVIEW_INTERESTS.length} seleccionadas</span>
+                  <span>{selectedInterests.length} de {interests.length} seleccionadas</span>
                 </div>
                 <p className="hu1-interest-description">Las asignaciones priorizan sus líneas declaradas.</p>
                 <div className="hu1-interest-options">
-                  {REVIEW_INTERESTS.map((interest) => {
-                    const selected = profile.interests.includes(interest)
+                  {interests.map(({ id, nombre }) => {
+                    const selected = profile.interests.includes(id)
                     return (
                       <button
                         className={`hu1-interest-option${selected ? ' hu1-interest-option--selected' : ''}`}
-                        key={interest}
-                        onClick={() => toggleInterest(interest)}
+                        key={id}
+                        aria-pressed={selected}
+                        onClick={() => toggleInterest(id)}
                         type="button"
                       >
-                        {interest}{selected ? ' ✓' : ''}
+                        {nombre}{selected ? ' ✓' : ''}
                       </button>
                     )
                   })}
                 </div>
+                {!edition && <p role={editionError ? 'alert' : 'status'}>{editionError || 'Cargando ejes temáticos…'}</p>}
+                {edition && interests.length === 0 && <p>La edición vigente aún no tiene ejes.</p>}
                 {errors.interests && <p className="hu1-field-error">{errors.interests}</p>}
               </section>
             )}
@@ -276,19 +283,32 @@ function AccountPage() {
                 />
                 {errors.confirm && <span className="hu1-field-error">{errors.confirm}</span>}
               </div>
-              <button className="hu1-button hu1-button--outline hu1-button--full" type="submit">
-                Actualizar contraseña
+              <button className="hu1-button hu1-button--outline hu1-button--full" type="submit" disabled={changing}>
+                {changing ? 'Actualizando…' : 'Actualizar contraseña'}
               </button>
             </form>
+
+            {profile.role === 'comite' && (
+              <form className="hu1-account-panel" onSubmit={invite}>
+                <h2>Invitar a un miembro del comité</h2>
+                <div className="hu1-field">
+                  <label htmlFor="inviteEmail">Correo institucional</label>
+                  <input id="inviteEmail" type="email" value={inviteEmail} required
+                    onChange={(event) => setInviteEmail(event.target.value)} />
+                </div>
+                {inviteMessage && (
+                  <p className={`hu1-notice hu1-notice--${inviteMessage.type}`} role="status">{inviteMessage.text}</p>
+                )}
+                <button className="hu1-button hu1-button--outline" type="submit" disabled={inviting}>
+                  {inviting ? 'Enviando…' : 'Enviar invitación'}
+                </button>
+              </form>
+            )}
 
             {canReview && (
               <section className="hu1-account-panel">
                 <span className="hu1-activity-title">Mi actividad</span>
-                <dl className="hu1-activity-list">
-                  <div><dt>Revisiones asignadas</dt><dd>6</dd></div>
-                  <div><dt>Revisiones entregadas</dt><dd className="hu1-activity-success">4</dd></div>
-                  <div><dt>Pendientes</dt><dd className="hu1-activity-warning">2</dd></div>
-                </dl>
+                <Link className="hu1-text-link" to="/bandeja-revisor">Ver mi bandeja de revisión</Link>
               </section>
             )}
           </div>

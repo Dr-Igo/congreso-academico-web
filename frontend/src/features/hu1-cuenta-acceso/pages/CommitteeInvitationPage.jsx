@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { saveAccount, saveSession } from '../../../lib/auth'
-
-const INVITATION_CODE = 'COMITE2026'
+import { useAuth } from '../../../lib/auth'
+import { api } from '../../../lib/api'
 
 function CommitteeInvitationPage() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { startSession } = useAuth()
   const invitationFromUrl = new URLSearchParams(location.search).get('invitacion') || ''
   const [form, setForm] = useState({
     invitation: invitationFromUrl,
@@ -18,6 +18,8 @@ function CommitteeInvitationPage() {
     confirmPassword: '',
   })
   const [errors, setErrors] = useState({})
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
 
   const handleChange = (event) => {
     const { name, value } = event.target
@@ -25,16 +27,18 @@ function CommitteeInvitationPage() {
     setErrors((current) => ({ ...current, [name]: undefined }))
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
+    if (busy) return
+    setFailure('')
     const nextErrors = {}
 
-    if (form.invitation.trim().toUpperCase() !== INVITATION_CODE) {
-      nextErrors.invitation = 'La invitación no es válida o ya venció.'
+    if (!form.invitation.trim()) {
+      nextErrors.invitation = 'Ingrese el código que recibió por correo.'
     }
     if (!form.firstName.trim()) nextErrors.firstName = 'Ingrese sus nombres.'
     if (!form.lastName.trim()) nextErrors.lastName = 'Ingrese sus apellidos.'
-    if (!/^[^\s@]+@(aloe\.)?ulima\.edu\.pe$/i.test(form.email)) {
+    if (!/^[^\s@]+@(aloe\.)?ulima\.edu\.pe$/i.test(form.email.trim())) {
       nextErrors.email = 'Ingrese un correo institucional válido.'
     }
     if (form.password.length < 8 || !/[A-Z]/.test(form.password) || !/\d/.test(form.password)) {
@@ -47,26 +51,19 @@ function CommitteeInvitationPage() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    const account = {
-      firstName: form.firstName.trim(),
-      lastName: form.lastName.trim(),
-      email: form.email.trim().toLowerCase(),
-      institution: form.institution,
-      password: form.password,
-      role: 'comite',
+    setBusy(true)
+    try {
+      const data = await api('/auth/invitaciones/aceptar', {
+        method: 'POST', body: { ...form, invitation: form.invitation.trim() }, auth: false,
+      })
+      startSession(data)
+      navigate('/registro-exitoso', { replace: true })
+    } catch (error) {
+      setErrors(error.fields ?? {})
+      setFailure(error.message)
+    } finally {
+      setBusy(false)
     }
-    const session = {
-      email: account.email,
-      name: `${account.firstName} ${account.lastName}`,
-      role: account.role,
-    }
-
-    saveAccount(account)
-    saveSession(session)
-    navigate('/registro-exitoso', {
-      replace: true,
-      state: { name: session.name },
-    })
   }
 
   return (
@@ -79,9 +76,9 @@ function CommitteeInvitationPage() {
             <p>Complete sus datos utilizando la invitación enviada por la organización.</p>
           </div>
 
-          {Object.keys(errors).length > 0 && (
+          {(Object.values(errors).some(Boolean) || failure) && (
             <div className="notification notification--error" role="alert">
-              Revise los campos marcados antes de continuar.
+              {failure || 'Revise los campos marcados antes de continuar.'}
             </div>
           )}
 
@@ -99,7 +96,7 @@ function CommitteeInvitationPage() {
               {errors.invitation ? (
                 <span className="field-error">{errors.invitation}</span>
               ) : (
-                <span className="field-help">Para la demostración use COMITE2026.</span>
+                <span className="field-help">Use el enlace o el código recibido por correo.</span>
               )}
             </div>
 
@@ -122,6 +119,7 @@ function CommitteeInvitationPage() {
               <div className="field field--full">
                 <label htmlFor="committeeInstitution">Institución *</label>
                 <input id="committeeInstitution" name="institution" onChange={handleChange} value={form.institution} />
+                {errors.institution && <span className="field-error">{errors.institution}</span>}
               </div>
               <div className="field">
                 <label htmlFor="committeePassword">Contraseña *</label>
@@ -137,7 +135,7 @@ function CommitteeInvitationPage() {
 
             <div className="form-actions">
               <Link className="button button--secondary" to="/">Cancelar</Link>
-              <button className="button button--primary" type="submit">Activar cuenta</button>
+              <button className="button button--primary" type="submit" disabled={busy}>{busy ? 'Activando…' : 'Activar cuenta'}</button>
             </div>
           </form>
         </div>

@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
-import { getRoleHome, getSession, ROLE_LABELS } from '../../../lib/auth'
+import { getRoleHome, useAuth, ROLE_LABELS } from '../../../lib/auth'
 
 function AccessDeniedPage() {
-  const session = getSession()
+  const { session } = useAuth()
   const destination = session ? getRoleHome(session.role) : '/iniciar-sesion'
 
   return (

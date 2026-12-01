@@ -1,38 +1,20 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { getAccountByEmail, getRoleHome, saveSession } from '../../../lib/auth'
-
-const DEMO_ACCOUNTS = [
-  {
-    email: 'rosa.quispe@aloe.ulima.edu.pe',
-    password: 'React2026',
-    name: 'Rosa María Quispe Tito',
-    role: 'autor',
-  },
-  {
-    email: 'luis.ramirez@ulima.edu.pe',
-    password: 'Revisar2026',
-    name: 'Mg. Luis Ramírez Cárdenas',
-    role: 'revisor',
-  },
-  {
-    email: 'comite@ulima.edu.pe',
-    password: 'Comite2026',
-    name: 'Dra. Ana Salazar Bermúdez',
-    role: 'comite',
-  },
-]
+import { getRoleHome, useAuth } from '../../../lib/auth'
+import { api } from '../../../lib/api'
 
 function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { startSession } = useAuth()
   const [form, setForm] = useState({
-    email: 'rosa.quispe@aloe.ulima.edu.pe',
-    password: 'React2026',
+    email: '',
+    password: '',
     remember: false,
   })
   const [errors, setErrors] = useState({})
   const [showPassword, setShowPassword] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   const handleChange = (event) => {
     const { name, value, checked, type } = event.target
@@ -40,50 +22,29 @@ function LoginPage() {
     setErrors((current) => ({ ...current, [name]: undefined, general: undefined }))
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
+    if (busy) return
     const nextErrors = {}
 
     if (!form.email.trim()) nextErrors.email = 'Ingrese su correo institucional.'
     if (!form.password) nextErrors.password = 'Ingrese su contraseña.'
-
-    const normalizedEmail = form.email.trim().toLowerCase()
-    const registeredAccount = getAccountByEmail(normalizedEmail)
-    const demoAccount = DEMO_ACCOUNTS.find(
-      (account) => account.email === normalizedEmail && account.password === form.password,
-    )
-    const isRegisteredAccount = registeredAccount?.password === form.password
-
-    if (Object.keys(nextErrors).length === 0 && !demoAccount && !isRegisteredAccount) {
-      nextErrors.general =
-        'El correo o la contraseña no son correctos. Le quedan 3 intentos antes del bloqueo temporal.'
-      nextErrors.password = 'Verifique su contraseña.'
-    }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors)
       return
     }
 
-    const session = isRegisteredAccount
-      ? {
-          email: registeredAccount.email,
-          name: `${registeredAccount.firstName} ${registeredAccount.lastName}`.trim(),
-          role: registeredAccount.role,
-          remember: form.remember,
-        }
-      : {
-          email: demoAccount.email,
-          name: demoAccount.name,
-          role: demoAccount.role,
-          remember: form.remember,
-        }
-
-    saveSession(session)
-    navigate(location.state?.from || getRoleHome(session.role), {
-      replace: true,
-      state: { successMessage: `Sesión iniciada correctamente. Bienvenido(a), ${session.name}.` },
-    })
+    setBusy(true)
+    try {
+      const data = await api('/auth/login', { method: 'POST', body: form, auth: false })
+      startSession(data, form.remember)
+      navigate(location.state?.from || getRoleHome(data.usuario.role), { replace: true })
+    } catch (error) {
+      setErrors({ general: error.message })
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -154,8 +115,8 @@ function LoginPage() {
             <Link className="hu1-text-link" to="/recuperar-contrasena">¿Olvidó su contraseña?</Link>
           </div>
 
-          <button className="hu1-button hu1-button--primary hu1-button--full" type="submit">
-            Ingresar
+          <button className="hu1-button hu1-button--primary hu1-button--full" type="submit" disabled={busy}>
+            {busy ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
 

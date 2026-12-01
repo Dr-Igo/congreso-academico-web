@@ -1,19 +1,22 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { updateStoredPassword } from '../../../lib/auth'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { api } from '../../../lib/api'
 
 const initialForm = {
-  email: 'rosa.quispe@aloe.ulima.edu.pe',
-  password: 'React2026',
-  confirmPassword: 'React2026',
+  email: '',
+  password: '',
+  confirmPassword: '',
 }
 
 function PasswordRecoveryPage() {
   const navigate = useNavigate()
-  const [step, setStep] = useState(1)
+  const [params] = useSearchParams()
+  const token = params.get('token')
+  const [sent, setSent] = useState(false)
+  const step = token ? 3 : sent ? 2 : 1
   const [form, setForm] = useState(initialForm)
   const [error, setError] = useState('')
-  const [resent, setResent] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
   const handleChange = (event) => {
@@ -21,17 +24,29 @@ function PasswordRecoveryPage() {
     setError('')
   }
 
-  const handleEmailSubmit = (event) => {
+  const handleEmailSubmit = async (event) => {
     event.preventDefault()
-    if (!/^[^\s@]+@(aloe\.)?ulima\.edu\.pe$/i.test(form.email)) {
+    if (busy) return
+    setError('')
+    if (!/^[^\s@]+@(aloe\.)?ulima\.edu\.pe$/i.test(form.email.trim())) {
       setError('Ingrese un correo institucional válido.')
       return
     }
-    setStep(2)
+    setBusy(true)
+    try {
+      await api('/auth/recuperacion', { method: 'POST', body: { email: form.email }, auth: false })
+      setSent(true)
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setBusy(false)
+    }
   }
 
-  const handlePasswordSubmit = (event) => {
+  const handlePasswordSubmit = async (event) => {
     event.preventDefault()
+    if (busy) return
+    setError('')
     if (form.password.length < 8 || !/[A-Z]/.test(form.password) || !/\d/.test(form.password)) {
       setError('Use al menos 8 caracteres, una mayúscula y un número.')
       return
@@ -41,11 +56,20 @@ function PasswordRecoveryPage() {
       return
     }
 
-    updateStoredPassword(form.email, form.password)
-    navigate('/iniciar-sesion', {
-      replace: true,
-      state: { successMessage: 'Contraseña actualizada correctamente. Ya puede iniciar sesión.' },
-    })
+    setBusy(true)
+    try {
+      await api('/auth/recuperacion/confirmar', {
+        method: 'POST', body: { token, password: form.password, confirmPassword: form.confirmPassword }, auth: false,
+      })
+      navigate('/iniciar-sesion', {
+        replace: true,
+        state: { successMessage: 'Contraseña actualizada correctamente. Ya puede iniciar sesión.' },
+      })
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -57,14 +81,13 @@ function PasswordRecoveryPage() {
             [2, '2. Envío'],
             [3, '3. Nueva contraseña'],
           ].map(([number, label]) => (
-            <button
+            <span
               className={`hu1-recovery-step${number === step ? ' hu1-recovery-step--active' : ''}${number < step ? ' hu1-recovery-step--complete' : ''}`}
               key={number}
-              onClick={() => setStep(number)}
-              type="button"
+              aria-current={step === number ? 'step' : undefined}
             >
               {label}
-            </button>
+            </span>
           ))}
         </div>
 
@@ -92,7 +115,7 @@ function PasswordRecoveryPage() {
                 )}
               </div>
               <div className="hu1-recovery-actions">
-                <button className="hu1-button hu1-button--primary" type="submit">Enviar enlace</button>
+                <button className="hu1-button hu1-button--primary" type="submit" disabled={busy}>{busy ? 'Enviando…' : 'Enviar enlace'}</button>
                 <Link className="hu1-button hu1-button--outline" to="/iniciar-sesion">Volver</Link>
               </div>
             </form>
@@ -104,7 +127,7 @@ function PasswordRecoveryPage() {
             <div className="hu1-notice hu1-notice--success" role="status">
               <span aria-hidden="true">✓</span>
               <span>
-                {resent ? 'Reenviamos' : 'Enviamos'} el enlace de recuperación a <strong>{form.email}</strong>.
+                Si existe una cuenta para <strong>{form.email}</strong>, recibirá un enlace.
               </span>
             </div>
             <h1>Revise su correo</h1>
@@ -112,10 +135,10 @@ function PasswordRecoveryPage() {
               El enlace vence en 30 minutos. Si no lo encuentra, revise la carpeta de correo no deseado antes de solicitar uno nuevo.
             </p>
             <div className="hu1-recovery-inline">
-              <button className="hu1-button hu1-button--outline" onClick={() => setResent(true)} type="button">
-                Reenviar enlace
+              <button className="hu1-button hu1-button--outline" onClick={handleEmailSubmit} type="button" disabled={busy}>
+                {busy ? 'Enviando…' : 'Reenviar enlace'}
               </button>
-              <span>Podrá reenviar en 02:00 min</span>
+              {error && <span className="hu1-field-error" role="alert">{error}</span>}
             </div>
             <p className="hu1-recovery-return">
               <Link className="hu1-text-link" to="/iniciar-sesion">Volver al inicio de sesión</Link>
@@ -163,13 +186,16 @@ function PasswordRecoveryPage() {
                 />
                 {error ? (
                   <span className="hu1-field-error">{error}</span>
-                ) : (
+                ) : form.password && form.password === form.confirmPassword ? (
                   <span className="hu1-valid-text">Las contraseñas coinciden.</span>
-                )}
+                ) : null}
               </div>
-              <button className="hu1-button hu1-button--primary hu1-button--full" type="submit">
-                Guardar y entrar
+              <button className="hu1-button hu1-button--primary hu1-button--full" type="submit" disabled={busy}>
+                {busy ? 'Guardando…' : 'Guardar contraseña'}
               </button>
+              <Link className="hu1-text-link" to="/recuperar-contrasena" onClick={() => { setSent(false); setError('') }}>
+                Solicitar otro enlace
+              </Link>
             </form>
           </>
         )}

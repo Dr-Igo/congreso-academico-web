@@ -11,15 +11,15 @@ function SiteFooter() {
         </div>
         <div>
           <strong className="hu1-footer-title">El congreso</strong>
-          <a href="/#bases">Bases y requisitos</a>
-          <a href="/#ejes">Ejes temáticos</a>
-          <a href="/#programa">Programa</a>
+          <Link to="/#bases">Bases y requisitos</Link>
+          <Link to="/#ejes">Ejes temáticos</Link>
+          <Link to="/#programa">Programa</Link>
         </div>
         <div>
           <strong className="hu1-footer-title">Participantes</strong>
           <Link to="/registro">Guía para autores</Link>
           <Link to="/iniciar-sesion">Guía para revisores</Link>
-          <a href="/#preguntas">Preguntas frecuentes</a>
+          <Link to="/#preguntas">Preguntas frecuentes</Link>
         </div>
         <div>
           <strong className="hu1-footer-title">Contacto</strong>
@@ -30,7 +30,7 @@ function SiteFooter() {
       <div className="hu1-footer-bottom">
         <div className="hu1-container">
           <span>© 2026 Universidad de Lima. Todos los derechos reservados.</span>
-          <span><a href="/#terminos">Términos de uso</a><a href="/#privacidad">Política de privacidad</a></span>
+          <span><Link to="/#terminos">Términos de uso</Link><Link to="/#privacidad">Política de privacidad</Link></span>
         </div>
       </div>
     </footer>

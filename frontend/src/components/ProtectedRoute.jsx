@@ -1,9 +1,11 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { getSession, roleCanAccess } from '../lib/auth'
+import { roleCanAccess, useAuth } from '../lib/auth'
 
 function ProtectedRoute({ allowedRoles, children }) {
   const location = useLocation()
-  const session = getSession()
+  const { session, loading, sessionError } = useAuth()
+  if (loading) return <p className="hu1-container" role="status">Validando sesión…</p>
+  if (sessionError) return <p className="hu1-container" role="alert">{sessionError} Recargue la página.</p>
 
   if (!session) {
     return (
