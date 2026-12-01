@@ -2,6 +2,7 @@ import { useState } from "react"
 import MarcoPagina from "../componentes/MarcoPagina"
 import ModalCambioEstado from "../componentes/ModalCambioEstado"
 import { formatearFecha, sumarPesos, validarFechas } from "../utilidades"
+import { guardarDatosEdicion, cerrarRecepcion, aDatosGenerales } from "../servicio"
 
 function Fila({ nombre, valor, color = "" }) {
   return (
@@ -14,7 +15,7 @@ function Fila({ nombre, valor, color = "" }) {
 
 export default function PestanaEdicion({
   activa, onCambiar, edicion, setEdicion, ejes, tipos, fechas, criterios,
-  estado, onCerrarRecepcion, avisar,
+  estado, setEstado, avisar, edicionId,
 }) {
   const [modalEstado, setModalEstado] = useState(false)
 
@@ -33,11 +34,29 @@ export default function PestanaEdicion({
     setEdicion({ ...edicion, [campo]: valor })
   }
 
-  function guardar(e) {
+  // Envía los datos generales al API (PUT) y muestra lo que quedó guardado
+  async function guardar(e) {
     e.preventDefault()
     if (hayErrores) return
-    console.log(edicion)
-    avisar("Datos de la edición guardados.")
+    try {
+      const guardada = await guardarDatosEdicion(edicionId, edicion)
+      setEdicion(aDatosGenerales(guardada))
+      avisar("Datos de la edición guardados.")
+    } catch (error) {
+      avisar(error.message, true)
+    }
+  }
+
+  // Cambia el estado en el API (PATCH): de recepción abierta a en revisión
+  async function confirmarCierre() {
+    try {
+      const guardada = await cerrarRecepcion(edicionId)
+      setEstado(guardada.estado)
+      setModalEstado(false)
+      avisar("La recepción de trabajos se cerró. La edición está en revisión.")
+    } catch (error) {
+      avisar(error.message, true)
+    }
   }
 
   const acciones = (
@@ -172,6 +191,7 @@ export default function PestanaEdicion({
           <div className="cfg-tarjeta ed-caja">
             <p className="cfg-caja-titulo">Actividad</p>
             <Fila nombre="Trabajos recibidos" valor={trabajosRecibidos} />
+            {/* PENDIENTE: este número debe venir del API cuando la HU-1 guarde los revisores */}
             <Fila nombre="Revisores registrados" valor="9" />
           </div>
         </div>
@@ -179,14 +199,11 @@ export default function PestanaEdicion({
 
       {modalEstado && (
         <ModalCambioEstado
+          // PENDIENTE: los borradores deben venir del API cuando la HU-3 guarde los trabajos
           borradores={2}
-          enviados={12}
+          enviados={trabajosRecibidos}
           onCancelar={() => setModalEstado(false)}
-          onConfirmar={() => {
-            onCerrarRecepcion()
-            setModalEstado(false)
-            avisar("La recepción de trabajos se cerró. La edición está en revisión.")
-          }}
+          onConfirmar={confirmarCierre}
         />
       )}
     </MarcoPagina>

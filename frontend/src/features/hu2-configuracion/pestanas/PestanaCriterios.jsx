@@ -2,6 +2,7 @@ import { useState } from "react"
 import MarcoPagina from "../componentes/MarcoPagina"
 import Modal, { ModalConfirmar } from "../componentes/Modal"
 import EstadoVacio from "../componentes/EstadoVacio"
+import { crearCriterio, actualizarCriterio, eliminarCriterio } from "../servicio"
 import { sumarPesos } from "../utilidades"
 
 // ---------- Ventana para crear o editar un criterio ----------
@@ -82,7 +83,7 @@ function ModalCriterio({ criterio, criterios, onCancelar, onGuardar }) {
 }
 
 // ---------- Pestaña ----------
-export default function PestanaCriterios({ activa, onCambiar, criterios, setCriterios, avisar }) {
+export default function PestanaCriterios({ activa, onCambiar, criterios, setCriterios, avisar, edicionId }) {
   const [modal, setModal] = useState(null) // null | "nuevo" | un criterio
   const [porEliminar, setPorEliminar] = useState(null)
 
@@ -90,30 +91,34 @@ export default function PestanaCriterios({ activa, onCambiar, criterios, setCrit
   const total = sumarPesos(criterios)
   const diferencia = 100 - total
 
-  function guardarCriterio(datos) {
-    if (modal === "nuevo") {
-      setCriterios([...criterios, { id: Date.now(), ...datos }])
-      avisar("Criterio creado.")
-    } else {
-      setCriterios(criterios.map((c) => (c.id === modal.id ? { ...c, ...datos } : c)))
-      avisar("Criterio actualizado.")
+  // Crea (POST) o edita (PUT) el criterio en el API y actualiza la tabla con lo que devuelve
+  async function guardarCriterio(datos) {
+    try {
+      if (modal === "nuevo") {
+        const creado = await crearCriterio(edicionId, datos)
+        setCriterios([...criterios, creado])
+        avisar("Criterio creado.")
+      } else {
+        const editado = await actualizarCriterio(modal.id, datos)
+        setCriterios(criterios.map((c) => (c.id === editado.id ? editado : c)))
+        avisar("Criterio actualizado.")
+      }
+      setModal(null)
+    } catch (error) {
+      avisar(error.message, true)
     }
-    setModal(null)
   }
 
-  function eliminar() {
-    setCriterios(criterios.filter((c) => c.id !== porEliminar.id))
+  // Elimina el criterio en el API (DELETE) y lo quita de la tabla
+  async function eliminar() {
+    try {
+      await eliminarCriterio(porEliminar.id)
+      setCriterios(criterios.filter((c) => c.id !== porEliminar.id))
+      avisar("Criterio eliminado.")
+    } catch (error) {
+      avisar(error.message, true)
+    }
     setPorEliminar(null)
-    avisar("Criterio eliminado.")
-  }
-
-  function guardarTodo() {
-    console.log(criterios)
-    avisar(
-      total === 100
-        ? "Criterios guardados."
-        : "Criterios guardados. Recuerde que los pesos deben sumar 100."
-    )
   }
 
   // El aviso de arriba cambia según el total
@@ -154,14 +159,10 @@ export default function PestanaCriterios({ activa, onCambiar, criterios, setCrit
       titulo="Criterios de evaluación"
       subtitulo="Los pesos de todos los criterios deben sumar 100."
       acciones={
-        <>
-          <button type="button" className="cfg-btn cfg-btn-borde" onClick={() => setModal("nuevo")}>
-            Nuevo criterio
-          </button>
-          <button type="button" className="cfg-btn cfg-btn-primario" onClick={guardarTodo}>
-            Guardar criterios
-          </button>
-        </>
+        // Cada criterio se guarda en el API apenas se crea, edita o elimina
+        <button type="button" className="cfg-btn cfg-btn-primario" onClick={() => setModal("nuevo")}>
+          Nuevo criterio
+        </button>
       }
       activa={activa}
       onCambiar={onCambiar}
@@ -189,7 +190,7 @@ export default function PestanaCriterios({ activa, onCambiar, criterios, setCrit
                 <th>Criterio</th>
                 <th>Descripción</th>
                 <th className="cfg-der">Peso</th>
-                <th className="cfg-der cfg-acciones">Acciones</th>
+                <th className="cfg-der cfg-col-acciones">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -198,7 +199,7 @@ export default function PestanaCriterios({ activa, onCambiar, criterios, setCrit
                   <td className="cfg-fuerte">{c.nombre}</td>
                   <td className="cfg-suave cfg-tabla-desc">{c.descripcion}</td>
                   <td className="cfg-der cfg-fuerte">{c.peso}</td>
-                  <td className="cfg-der cfg-acciones">
+                  <td className="cfg-der cfg-col-acciones">
                     <button type="button" className="cfg-enlace" onClick={() => setModal(c)}>
                       Editar
                     </button>

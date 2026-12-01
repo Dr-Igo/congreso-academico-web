@@ -2,7 +2,7 @@ import { useState } from "react"
 import MarcoPagina from "../componentes/MarcoPagina"
 import Modal, { ModalConfirmar } from "../componentes/Modal"
 import EstadoVacio from "../componentes/EstadoVacio"
-import { FORMATOS } from "../datos"
+import { crearTipo, actualizarTipo, eliminarTipo } from "../servicio"
 
 // Saca el número de un texto como "8 000 palabras" -> 8000
 function numeroDe(texto) {
@@ -11,10 +11,10 @@ function numeroDe(texto) {
 }
 
 // ---------- Ventana para crear o editar un tipo ----------
-function ModalTipo({ tipo, tipos, onCancelar, onGuardar }) {
+function ModalTipo({ tipo, tipos, formatos, onCancelar, onGuardar }) {
   const [nombre, setNombre] = useState(tipo ? tipo.nombre : "")
   const [extension, setExtension] = useState(tipo ? tipo.extension : "")
-  const [formato, setFormato] = useState(tipo ? tipo.formato : FORMATOS[0])
+  const [formato, setFormato] = useState(tipo ? tipo.formato : formatos[0] ?? "")
   const [coautores, setCoautores] = useState(tipo ? tipo.coautores : false)
   const [maxCoautores, setMaxCoautores] = useState(tipo ? String(tipo.maxCoautores) : "")
 
@@ -97,7 +97,7 @@ function ModalTipo({ tipo, tipos, onCancelar, onGuardar }) {
               value={formato}
               onChange={(e) => setFormato(e.target.value)}
             >
-              {FORMATOS.map((f) => (
+              {formatos.map((f) => (
                 <option key={f} value={f}>{f}</option>
               ))}
             </select>
@@ -134,7 +134,7 @@ function ModalTipo({ tipo, tipos, onCancelar, onGuardar }) {
 }
 
 // ---------- Pestaña ----------
-export default function PestanaTipos({ activa, onCambiar, tipos, setTipos, avisar }) {
+export default function PestanaTipos({ activa, onCambiar, tipos, setTipos, formatos, avisar, edicionId }) {
   const [modal, setModal] = useState(null) // null | "nuevo" | un tipo
   const [porEliminar, setPorEliminar] = useState(null)
 
@@ -143,21 +143,34 @@ export default function PestanaTipos({ activa, onCambiar, tipos, setTipos, avisa
       ? "Sin tipos de trabajo configurados"
       : tipos.length + (tipos.length === 1 ? " tipo habilitado" : " tipos habilitados") + " para esta edición"
 
-  function guardarTipo(datos) {
-    if (modal === "nuevo") {
-      setTipos([...tipos, { id: Date.now(), ...datos }])
-      avisar("Tipo de trabajo creado.")
-    } else {
-      setTipos(tipos.map((t) => (t.id === modal.id ? { ...t, ...datos } : t)))
-      avisar("Tipo de trabajo actualizado.")
+  // Crea (POST) o edita (PUT) el tipo en el API y actualiza la tabla con lo que devuelve
+  async function guardarTipo(datos) {
+    try {
+      if (modal === "nuevo") {
+        const creado = await crearTipo(edicionId, datos)
+        setTipos([...tipos, creado])
+        avisar("Tipo de trabajo creado.")
+      } else {
+        const editado = await actualizarTipo(modal.id, datos)
+        setTipos(tipos.map((t) => (t.id === editado.id ? editado : t)))
+        avisar("Tipo de trabajo actualizado.")
+      }
+      setModal(null)
+    } catch (error) {
+      avisar(error.message, true)
     }
-    setModal(null)
   }
 
-  function eliminar() {
-    setTipos(tipos.filter((t) => t.id !== porEliminar.id))
+  // Elimina el tipo en el API (DELETE) y lo quita de la tabla
+  async function eliminar() {
+    try {
+      await eliminarTipo(porEliminar.id)
+      setTipos(tipos.filter((t) => t.id !== porEliminar.id))
+      avisar("Tipo de trabajo eliminado.")
+    } catch (error) {
+      avisar(error.message, true)
+    }
     setPorEliminar(null)
-    avisar("Tipo de trabajo eliminado.")
   }
 
   return (
@@ -196,7 +209,7 @@ export default function PestanaTipos({ activa, onCambiar, tipos, setTipos, avisa
                 <th>Extensión máxima</th>
                 <th>Formato esperado</th>
                 <th>Admite coautores</th>
-                <th className="cfg-der cfg-acciones">Acciones</th>
+                <th className="cfg-der cfg-col-acciones">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -208,7 +221,7 @@ export default function PestanaTipos({ activa, onCambiar, tipos, setTipos, avisa
                   <td className={"cfg-fuerte " + (tipo.coautores ? "cfg-verde" : "cfg-suave")}>
                     {tipo.coautores ? "Sí · hasta " + tipo.maxCoautores : "No"}
                   </td>
-                  <td className="cfg-der cfg-acciones">
+                  <td className="cfg-der cfg-col-acciones">
                     <button type="button" className="cfg-enlace" onClick={() => setModal(tipo)}>
                       Editar
                     </button>
@@ -233,6 +246,7 @@ export default function PestanaTipos({ activa, onCambiar, tipos, setTipos, avisa
         <ModalTipo
           tipo={modal === "nuevo" ? null : modal}
           tipos={tipos}
+          formatos={formatos}
           onCancelar={() => setModal(null)}
           onGuardar={guardarTipo}
         />

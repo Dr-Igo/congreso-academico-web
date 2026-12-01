@@ -297,8 +297,8 @@ select.cfg-campo {
   padding-right: 22px;
 }
 
-.cfg-tabla th.cfg-acciones,
-.cfg-tabla td.cfg-acciones {
+.cfg-tabla th.cfg-col-acciones,
+.cfg-tabla td.cfg-col-acciones {
   white-space: nowrap;
   overflow: visible;
   text-overflow: clip;
@@ -769,4 +769,17 @@ select.cfg-campo {
 .fe-orden li::before {
   counter-increment: paso;
   content: counter(paso) ". ";
+}
+
+/* Aviso rojo cuando el API responde con un error */
+.cfg-toast-error {
+  border-left-color: var(--cfg-peligro);
+}
+
+/* Pantalla mientras se cargan los datos o si el API no responde */
+.cfg-cargando {
+  padding: 64px 24px;
+  text-align: center;
+  color: var(--cfg-suave);
+  font-size: 14px;
 }

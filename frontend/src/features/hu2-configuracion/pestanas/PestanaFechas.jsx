@@ -1,5 +1,6 @@
 import MarcoPagina from "../componentes/MarcoPagina"
 import { formatearFecha, validarFechas } from "../utilidades"
+import { guardarFechas, aFechas } from "../servicio"
 
 // Una fila: punto de color + fecha + hora + mensaje de error
 function FilaFecha({ color, titulo, valor, onCambiar, errorFecha, errorHora, idBase }) {
@@ -34,7 +35,7 @@ function FilaFecha({ color, titulo, valor, onCambiar, errorFecha, errorHora, idB
   )
 }
 
-export default function PestanaFechas({ activa, onCambiar, fechas, setFechas, avisar }) {
+export default function PestanaFechas({ activa, onCambiar, fechas, setFechas, avisar, edicionId }) {
   // Todo esto se calcula solo, cada vez que cambias una fecha
   const v = validarFechas(fechas)
 
@@ -42,10 +43,16 @@ export default function PestanaFechas({ activa, onCambiar, fechas, setFechas, av
     setFechas({ ...fechas, [cual]: nuevo })
   }
 
-  function guardar() {
+  // Envía las 3 fechas al API (PUT). El API vuelve a revisar que estén en orden.
+  async function guardar() {
     if (v.hayErrores) return
-    console.log(fechas)
-    avisar("Cronograma guardado. El aviso de fecha límite de los autores se actualizó.")
+    try {
+      const guardada = await guardarFechas(edicionId, fechas)
+      setFechas(aFechas(guardada))
+      avisar("Cronograma guardado. El aviso de fecha límite de los autores se actualizó.")
+    } catch (error) {
+      avisar(error.message, true)
+    }
   }
 
   return (
