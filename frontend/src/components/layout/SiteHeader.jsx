@@ -12,7 +12,6 @@ function SiteHeader({ edition }) {
   const [logoutError, setLogoutError] = useState('')
   const [leaving, setLeaving] = useState(false)
   const role = session?.role
-  const homePath = role === 'autor' ? '/bandeja-revisor' : '/'
   const editionStatus = edition?.estado === 'abierta' ? 'Recepción abierta'
     : edition?.estado === 'revision' ? 'En revisión'
       : edition?.estado || 'Sin información'
@@ -68,7 +67,7 @@ function SiteHeader({ edition }) {
         <div className="hu1-container hu1-navigation-row">
           <nav aria-label="Navegación principal">
             {role !== 'comite' && (
-              <NavLink className={linkClassName} end to={homePath}>Inicio</NavLink>
+              <NavLink className={linkClassName} end to="/">Inicio</NavLink>
             )}
 
             {!session && (

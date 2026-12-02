@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { useAuth } from '../../../lib/auth'
 import { api } from '../../../lib/api'
 
@@ -57,9 +57,13 @@ function validate(form) {
 function RegisterPage() {
   const navigate = useNavigate()
   const { startSession } = useAuth()
+  const { edition } = useOutletContext()
+  const receptionDate = edition?.recepcionFecha?.split('-').reverse().join('/')
+  const receptionTime = edition?.recepcionHora
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState({})
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
 
@@ -214,15 +218,26 @@ function RegisterPage() {
 
               <div className="hu1-field">
                 <label htmlFor="confirmPassword">Confirmar contraseña *</label>
-                <input
-                  aria-invalid={Boolean(errors.confirmPassword)}
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  onBlur={handleBlur}
-                  onChange={handleChange}
-                  type="password"
-                  value={form.confirmPassword}
-                />
+                <div className="hu1-password-field">
+                  <input
+                    aria-invalid={Boolean(errors.confirmPassword)}
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    onBlur={handleBlur}
+                    onChange={handleChange}
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={form.confirmPassword}
+                  />
+                  <button
+                    aria-controls="confirmPassword"
+                    aria-label={showConfirmPassword ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'}
+                    className="hu1-password-toggle"
+                    onClick={() => setShowConfirmPassword((current) => !current)}
+                    type="button"
+                  >
+                    {showConfirmPassword ? 'Ocultar' : 'Mostrar'}
+                  </button>
+                </div>
                 {errors.confirmPassword && <span className="hu1-field-error">{errors.confirmPassword}</span>}
               </div>
 
@@ -329,8 +344,9 @@ function RegisterPage() {
             <>
               <h2>Antes de registrarse</h2>
               <p>
-                La recepción de trabajos cierra el 30/09/2026 a las 23:59. Después de esa fecha
-                no será posible editar los envíos.
+                {receptionDate && receptionTime
+                  ? `La recepción de trabajos cierra el ${receptionDate} a las ${receptionTime}. Después de ese plazo no será posible editar los envíos.`
+                  : 'Consulte la fecha de cierre de recepción en las bases del congreso.'}
               </p>
               <p>
                 Si participa como revisor, deberá declarar sus líneas de interés para recibir
