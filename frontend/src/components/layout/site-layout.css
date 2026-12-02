@@ -304,13 +304,6 @@
   background: var(--hu1-primary);
 }
 
-.hu1-user-symbol {
-  width: 22px;
-  height: 22px;
-  border: 1px solid #857c78;
-  background: #fff;
-}
-
 .hu1-user-copy {
   display: grid;
   gap: 2px;
@@ -1272,8 +1265,7 @@
     left: 12px;
   }
 
-  .hu1-user-copy,
-  .hu1-user-symbol {
+  .hu1-user-copy {
     display: none;
   }
 
