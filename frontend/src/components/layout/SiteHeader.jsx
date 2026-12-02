@@ -129,7 +129,6 @@ function SiteHeader({ edition }) {
                 title="Abrir Mi cuenta"
                 aria-label={`Abrir Mi cuenta de ${session.name}`}
               >
-                <span className="hu1-user-symbol" aria-hidden="true" />
                 <span className="hu1-user-copy">
                   <strong>{session.name}</strong>
                   <small>Rol: {ROLE_LABELS[role]}</small>
